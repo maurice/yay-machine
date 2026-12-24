@@ -1,6 +1,9 @@
-import type { MachineEvent } from "./MachineEvent";
-import type { MachineInstance, MachineInstanceConfig } from "./MachineInstance";
-import type { MachineState } from "./MachineState";
+import type { MachineEvent } from "./MachineEvent.js";
+import type {
+  MachineInstance,
+  MachineInstanceConfig,
+} from "./MachineInstance.js";
+import type { MachineState } from "./MachineState.js";
 
 export interface MachineInstanceProvider<
   StateType extends MachineState,

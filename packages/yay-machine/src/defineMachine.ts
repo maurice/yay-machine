@@ -1,4 +1,4 @@
-import type { MachineDefinition } from "./MachineDefinition";
+import type { MachineDefinition } from "./MachineDefinition.js";
 import {
   type BasicTransition,
   type HomogenousStateMachineDefinitionConfigCopyDataOnTransitionFalse,
@@ -9,11 +9,11 @@ import {
   type StateConfig,
   type TransitionConfig,
   type TransitionData,
-} from "./MachineDefinitionConfig";
-import type { MachineEvent } from "./MachineEvent";
-import type { MachineInstance, Subscriber } from "./MachineInstance";
-import type { MachineState } from "./MachineState";
-import type { OneOrMore } from "./OneOrMore";
+} from "./MachineDefinitionConfig.js";
+import type { MachineEvent } from "./MachineEvent.js";
+import type { MachineInstance, Subscriber } from "./MachineInstance.js";
+import type { MachineState } from "./MachineState.js";
+import type { OneOrMore } from "./OneOrMore.js";
 
 /**
  * Defines a machine prototype. Use this when you intend to create multiple instances of the same machine.

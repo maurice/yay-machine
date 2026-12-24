@@ -10,8 +10,6 @@ afterAll(removeConsumers);
 
 // Known publishing bugs. Affected cases use `test.failing`, so they start
 // failing (and must be unmarked) once the bug is fixed.
-const EXTENSIONLESS_DTS_IMPORTS =
-  "#641: dist/*.d.ts use extensionless relative imports";
 const REQUIRE_GETS_ESM_TYPES =
   "require condition resolves ESM-format dist/index.d.ts";
 
@@ -64,12 +62,10 @@ const nodeCase = (
   packageType,
   module,
   moduleResolution,
-  knownIssues: [
-    EXTENSIONLESS_DTS_IMPORTS,
-    ...(packageType === "commonjs" && !supportsRequireOfEsm
+  knownIssues:
+    packageType === "commonjs" && !supportsRequireOfEsm
       ? [REQUIRE_GETS_ESM_TYPES]
-      : []),
-  ],
+      : [],
 });
 
 const cases: readonly ResolutionCase[] = [

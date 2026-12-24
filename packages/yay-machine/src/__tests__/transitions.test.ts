@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { defineMachine } from "../defineMachine";
+import { defineMachine } from "../defineMachine.js";
 
 test("no data", () => {
   const machine = defineMachine<{ name: "on" | "off" }, { type: "change" }>({

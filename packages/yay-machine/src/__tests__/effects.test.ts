@@ -1,10 +1,10 @@
 import { expect, mock, test } from "bun:test";
-import { defineMachine } from "../defineMachine";
+import { defineMachine } from "../defineMachine.js";
 import type {
   MachineOnStartSideEffectFunction,
   MachineOnStopSideEffectFunction,
   StateLifecycleSideEffectFunction,
-} from "../MachineDefinitionConfig";
+} from "../MachineDefinitionConfig.js";
 
 interface EffectsStateData {
   readonly onStart: MachineOnStartSideEffectFunction<

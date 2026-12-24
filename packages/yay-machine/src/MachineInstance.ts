@@ -1,6 +1,9 @@
-import { MDC, type MachineDefinitionConfig } from "./MachineDefinitionConfig";
-import type { MachineEvent } from "./MachineEvent";
-import type { MachineState } from "./MachineState";
+import {
+  MDC,
+  type MachineDefinitionConfig,
+} from "./MachineDefinitionConfig.js";
+import type { MachineEvent } from "./MachineEvent.js";
+import type { MachineState } from "./MachineState.js";
 
 /**
  * Configuration for a new machine instance

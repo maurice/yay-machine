@@ -1,12 +1,12 @@
-import type { ExtractEvent, MachineEvent } from "./MachineEvent";
-import type { Unsubscribe } from "./MachineInstance";
+import type { ExtractEvent, MachineEvent } from "./MachineEvent.js";
+import type { Unsubscribe } from "./MachineInstance.js";
 import type {
   ExtractState,
   IsStateDataHomogenous,
   MachineState,
   StateData,
-} from "./MachineState";
-import type { OneOrMore } from "./OneOrMore";
+} from "./MachineState.js";
+import type { OneOrMore } from "./OneOrMore.js";
 
 export const MDC = Symbol("MDC");
 
