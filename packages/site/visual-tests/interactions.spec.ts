@@ -198,10 +198,13 @@ test("a stock connection can be cancelled before its socket opens", async ({
   expect(errors).toEqual([]);
 });
 
-test("fullscreen exits cleanly using Escape and the toggle", async ({
+test("fullscreen preserves the stock connection and exits using Escape or the toggle", async ({
   page,
 }) => {
   await openPage(page, "/examples/stock-tickers/");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  const subscribe = page.getByTestId("ticker-subscribe-unsubscribe").first();
+  await expect(subscribe).toBeEnabled();
   const toggle = page.getByTestId("full-screen-toggle").first();
   await toggle.scrollIntoViewIfNeeded();
   const scrollTop = await page.evaluate(
@@ -210,8 +213,10 @@ test("fullscreen exits cleanly using Escape and the toggle", async ({
 
   await toggle.click();
   await expect(page.locator("body")).toHaveClass(/full-screen/);
+  await expect(subscribe).toBeEnabled();
   await page.keyboard.press("Escape");
   await expect(page.locator("body")).not.toHaveClass(/full-screen/);
+  await expect(subscribe).toBeEnabled();
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollTop))
     .toBe(scrollTop);
@@ -220,6 +225,7 @@ test("fullscreen exits cleanly using Escape and the toggle", async ({
   await expect(page.locator("body")).toHaveClass(/full-screen/);
   await page.getByTestId("full-screen-toggle").click();
   await expect(page.locator("body")).not.toHaveClass(/full-screen/);
+  await expect(subscribe).toBeEnabled();
 });
 
 test("the wallet restores an invalid card after it is ejected", async ({
