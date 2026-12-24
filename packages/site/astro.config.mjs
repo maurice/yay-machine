@@ -24,10 +24,10 @@ export default defineConfig({
       favicon: "/favicon.svg",
       customCss: [
         "./src/styles/custom.css",
-        "../../node_modules/@phosphor-icons/web/src/regular/style.css",
-        "../../node_modules/@phosphor-icons/web/src/bold/style.css",
-        "../../node_modules/@phosphor-icons/web/src/duotone/style.css",
-        "../../node_modules/@phosphor-icons/web/src/fill/style.css",
+        "@phosphor-icons/web/regular",
+        "@phosphor-icons/web/bold",
+        "@phosphor-icons/web/duotone",
+        "@phosphor-icons/web/fill",
       ],
       social: [
         {

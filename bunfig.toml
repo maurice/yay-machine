@@ -2,6 +2,11 @@
 # Use Bun for package binaries with a Node.js shebang, too.
 bun = true
 
+[install]
+linker = "isolated"
+globalStore = true
+publicHoistPattern = ["@bruits/*"]
+
 [test]
 # Unit tests use *.test.ts(x); *.spec.ts files are Playwright tests.
 pathIgnorePatterns = ["**/*.spec.*"]

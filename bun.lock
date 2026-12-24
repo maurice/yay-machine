@@ -9,6 +9,7 @@
         "@commitlint/config-conventional": "^21.2.4",
         "@playwright/test": "1.66.1",
         "@sinonjs/fake-timers": "^15.4.0",
+        "@stylexjs/eslint-plugin": "^0.19.2",
         "@types/bun": "^1.5.0",
         "@types/react": "^19.2.14",
         "@types/react-dom": "^19.3.0",
@@ -80,6 +81,7 @@
         "react-transition-group": "^4.4.5",
         "sharp": "^0.35.4",
         "starlight-links-validator": "^0.27.2",
+        "yay-machine": "*",
       },
       "devDependencies": {
         "@stylexjs/eslint-plugin": "^0.19.2",
