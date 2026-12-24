@@ -9,6 +9,8 @@ const libraryDir = join(repoRoot, "packages/yay-machine");
 
 export interface CommandResult {
   readonly exitCode: number;
+  readonly stdout: string;
+  /** stdout and stderr together, for assertions and failure messages */
   readonly output: string;
 }
 
@@ -22,7 +24,7 @@ export const run = async (
     new Response(proc.stderr).text(),
     proc.exited,
   ]);
-  return { exitCode, output: `${stdout}${stderr}`.trim() };
+  return { exitCode, stdout, output: `${stdout}${stderr}`.trim() };
 };
 
 let packDestination: string | undefined;
@@ -41,14 +43,15 @@ export const packLibrary = (): Promise<string> =>
     }
     const destination = await mkdtemp(join(tmpdir(), "yay-machine-pack-"));
     packDestination = destination;
-    const { exitCode, output } = await run(
+    const { exitCode, stdout, output } = await run(
       ["npm", "pack", "--json", "--pack-destination", destination],
       libraryDir,
     );
     if (exitCode !== 0) {
       throw new Error(`npm pack failed:\n${output}`);
     }
-    const [{ filename }] = JSON.parse(output) as [{ filename: string }];
+    // npm may still print warnings to stderr
+    const [{ filename }] = JSON.parse(stdout) as [{ filename: string }];
     return join(destination, filename);
   })());
 
