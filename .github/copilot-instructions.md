@@ -4,7 +4,7 @@
 
 ```sh
 bun install                 # install dependencies from bun.lock
-bun run all                 # fix, check, test, build (full validation)
+bun run all                 # fix, check, build, test (full validation)
 bun run check               # type-check + lint + format check
 bun run check:types         # bun check (turbo, all packages)
 bun run check:lint          # oxlint (type-aware)
@@ -39,7 +39,7 @@ This is a **zero-dependency TypeScript state-machine library** organized as a Bu
 - **`packages/example-machines`** — 18+ reference state-machine implementations (toggle, counter, login, elevator, ATM, STOMP parser, etc.). Each example lives in its own directory with a machine definition, usage file, and tests.
 - **`packages/site`** — Documentation site ([yay-machine.js.org](https://yay-machine.js.org/)) built with Astro Starlight + MDX. Interactive demos use React. Deployed to GitHub Pages on push to `main`.
 - **`packages/bench`** — Performance benchmarks comparing yay-machine vs xstate using Benny.
-- **`packages/consumer-tests`** — Packs `yay-machine` with `npm pack` and installs the tarball into isolated temp projects to check it as a real consumer would: a `tsc` matrix (TypeScript 7, plus 6.0 and 5.9 via `typescript-6`/`typescript-5` npm aliases that Renovate keeps on their majors; ESM/CJS projects, `node16`/`nodenext`/`bundler`/`node10` resolution), Node.js and Bun runtimes (the Node.js row skips the `node` shim that `bun run` puts first on `PATH`), and Chromium (native import map, Bun and Vite bundles). Needs a real Node.js and npm, `bun run build` first and a Playwright Chromium. Known packaging bugs are marked `test.failing`; when one is fixed its tests fail until the marker is removed.
+- **`packages/consumer-tests`** — Packs `yay-machine` with `npm pack` and installs the tarball into isolated temp projects to check it as a real consumer would: a `tsc` matrix (TypeScript 7, plus 6.0 and 5.9 via `typescript-6`/`typescript-5` npm aliases that Renovate keeps on their majors; ESM/CJS projects, `node16`/`nodenext`/`bundler`/`node10` resolution), Node.js and Bun runtimes (the Node.js row skips the `node` shim that `bun run` puts first on `PATH`), and Chromium (native import map, Bun and Vite bundles). Needs a real Node.js and npm, a Playwright Chromium, and a `bun run build` newer than the library's sources: it refuses to pack a missing or stale `dist`. Known packaging bugs are marked `test.failing`; when one is fixed its tests fail until the marker is removed.
 
 Within the monorepo, TypeScript resolves `yay-machine` imports to `packages/yay-machine/src` through the `@yay-machine/source` export condition (enabled via `customConditions` in the root and site tsconfigs), so type-checking and type-aware lint don't need the library to be built. Runtimes (Bun, Vite) ignore that condition and still load `dist`, so on a clean checkout run `bun run build` before tests or the site; the site's type-check also needs the Astro types that the build generates.
 

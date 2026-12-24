@@ -16,7 +16,7 @@ semantic-release publishing workflow. Use the Node version in `.node-version`.
 
 ```sh
 bun install                 # install dependencies
-bun run all                 # fix, check, test, build
+bun run all                 # fix, check, build, test
 ```
 
 ## Other scripts
@@ -36,7 +36,8 @@ remains the combined type, lint, and format check.
 ## Before committing
 
 The pre-commit hook checks formatting on the staged snapshot, then runs type
-checks, lint, tests, and the build in the working tree. It doesn't auto-fix or
+checks, lint, the build, and tests in the working tree. The build comes first
+because the consumer tests pack the built library. It doesn't auto-fix or
 stage changes. Run `bun run fix` to apply fixes, review them, and stage the
 changes you want to commit.
 

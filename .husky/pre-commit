@@ -9,5 +9,5 @@ formatter="$PWD/node_modules/.bin/oxfmt"
 
 bun run check:types
 bun run check:lint
-bun run test
 bun run build
+bun run test

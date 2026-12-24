@@ -1,7 +1,7 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
@@ -27,6 +27,36 @@ export const run = async (
   return { exitCode, stdout, output: `${stdout}${stderr}`.trim() };
 };
 
+const filesIn = (dir: string): string[] =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+
+const modifiedAt = (file: string): number => statSync(file).mtimeMs;
+
+/** Throws unless dist was built after the last change to the library */
+const assertDistIsCurrent = (): void => {
+  const dist = join(libraryDir, "dist");
+  if (!existsSync(join(dist, "index.d.ts"))) {
+    throw new Error(
+      "packages/yay-machine/dist is missing; run `bun run build` first",
+    );
+  }
+  const builtAt = Math.min(...filesIn(dist).map(modifiedAt));
+  const changed = [
+    ...filesIn(join(libraryDir, "src")).filter(
+      (file) => !relative(libraryDir, file).includes("__tests__"),
+    ),
+    join(libraryDir, "package.json"),
+    join(libraryDir, "tsconfig.json"),
+  ].find((file) => modifiedAt(file) > builtAt);
+  if (changed) {
+    throw new Error(
+      `${relative(repoRoot, changed)} changed after packages/yay-machine/dist was built; run \`bun run build\` first`,
+    );
+  }
+};
+
 let packDestination: string | undefined;
 let tarball: Promise<string> | undefined;
 
@@ -36,11 +66,7 @@ let tarball: Promise<string> | undefined;
  */
 export const packLibrary = (): Promise<string> =>
   (tarball ??= (async () => {
-    if (!existsSync(join(libraryDir, "dist/index.d.ts"))) {
-      throw new Error(
-        "packages/yay-machine/dist is missing; run `bun run build` first",
-      );
-    }
+    assertDistIsCurrent();
     const destination = await mkdtemp(join(tmpdir(), "yay-machine-pack-"));
     packDestination = destination;
     const { exitCode, stdout, output } = await run(
