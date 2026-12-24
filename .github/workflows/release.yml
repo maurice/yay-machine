@@ -12,7 +12,11 @@ jobs:
   Release:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      # semantic-release pushes the release commit and tag, creates the GitHub
+      # release, and comments on and labels the released issues and PRs.
+      contents: write
+      issues: write
+      pull-requests: write
       # npm trusted publishing exchanges the GitHub OIDC token for a publish token.
       id-token: write
     env:
@@ -46,7 +50,7 @@ jobs:
       - name: Semantic Release
         uses: cycjimmy/semantic-release-action@v8.1.4
         env:
-          GH_TOKEN: ${{ secrets.YAY_MACHINE_PAT }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Skip the husky hooks on the release commit.
           HUSKY: 0
         with:
