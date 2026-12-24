@@ -1,14 +1,16 @@
-import type { ExtractEvent, MachineEvent } from "./MachineEvent";
-import type { Unsubscribe } from "./MachineInstance";
+import type { ExtractEvent, MachineEvent } from "./MachineEvent.js";
+import type { Unsubscribe } from "./MachineInstance.js";
 import type {
   ExtractState,
   IsStateDataHomogenous,
   MachineState,
   StateData,
-} from "./MachineState";
-import type { OneOrMore } from "./OneOrMore";
+} from "./MachineState.js";
+import type { OneOrMore } from "./OneOrMore.js";
 
-export const MDC = Symbol("MDC");
+// A registered symbol, so the ESM and CommonJS builds, which a project can load
+// side by side, use the same key
+export const MDC = Symbol.for("yay-machine.MDC");
 
 /**
  * Machine definition configuration - the blueprint for the machine instances.

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { defineMachine } from "../defineMachine";
-import { YayMachine } from "../YayMachine";
+import { defineMachine } from "../defineMachine.js";
+import { YayMachine } from "../YayMachine.js";
 
 test("machine[YayMachine.subtle.MDC] is the original machine definition ", () => {
   const mdc = {

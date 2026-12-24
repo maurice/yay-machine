@@ -1,5 +1,5 @@
 import { expect, mock, test } from "bun:test";
-import { defineMachine } from "../defineMachine";
+import { defineMachine } from "../defineMachine.js";
 
 type ToggleState = { readonly name: "on" | "off" };
 

@@ -1,8 +1,8 @@
-import { defineMachine } from "./defineMachine";
-import type { MachineDefinitionConfig } from "./MachineDefinitionConfig";
-import type { MachineEvent } from "./MachineEvent";
-import type { MachineInstance } from "./MachineInstance";
-import type { MachineState } from "./MachineState";
+import { defineMachine } from "./defineMachine.js";
+import type { MachineDefinitionConfig } from "./MachineDefinitionConfig.js";
+import type { MachineEvent } from "./MachineEvent.js";
+import type { MachineInstance } from "./MachineInstance.js";
+import type { MachineState } from "./MachineState.js";
 
 /**
  * Creates a machine instance.

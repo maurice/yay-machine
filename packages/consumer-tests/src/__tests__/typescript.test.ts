@@ -2,18 +2,15 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createConsumer, removeConsumers } from "../consumerProject";
-import { typedSource } from "../consumerSources";
+import {
+  typedCjsHelperSource,
+  typedDualTypesSource,
+  typedSource,
+} from "../consumerSources";
 
 // Concurrent JS-based tsc runs (5.9 and 6.0) take up to ~40s each on CI
 setDefaultTimeout(120_000);
 afterAll(removeConsumers);
-
-// Known publishing bugs. Affected cases use `test.failing`, so they start
-// failing (and must be unmarked) once the bug is fixed.
-const EXTENSIONLESS_DTS_IMPORTS =
-  "#641: dist/*.d.ts use extensionless relative imports";
-const REQUIRE_GETS_ESM_TYPES =
-  "require condition resolves ESM-format dist/index.d.ts";
 
 const tscBin = (packageName: string): string => {
   const packageJsonPath = Bun.resolveSync(
@@ -50,39 +47,23 @@ interface ResolutionCase {
   readonly packageType: "module" | "commonjs";
   readonly module: string;
   readonly moduleResolution: string;
-  readonly knownIssues?: readonly string[];
   /** Deprecated in TypeScript 6 and removed in 7 */
   readonly legacyOnly?: boolean;
 }
 
-const nodeCase = (
-  packageType: ResolutionCase["packageType"],
-  module: string,
-  moduleResolution: string,
-  { supportsRequireOfEsm }: { supportsRequireOfEsm: boolean },
-): ResolutionCase => ({
-  packageType,
-  module,
-  moduleResolution,
-  knownIssues: [
-    EXTENSIONLESS_DTS_IMPORTS,
-    ...(packageType === "commonjs" && !supportsRequireOfEsm
-      ? [REQUIRE_GETS_ESM_TYPES]
-      : []),
-  ],
-});
+// node16 and node18 can't require() ESM, so their CommonJS cases check that
+// the require condition gets CommonJS-format types
+const nodeModules = [
+  { module: "node16", moduleResolution: "node16" },
+  { module: "node18", moduleResolution: "nodenext" },
+  { module: "node20", moduleResolution: "nodenext" },
+  { module: "nodenext", moduleResolution: "nodenext" },
+];
 
 const cases: readonly ResolutionCase[] = [
-  ...(["module", "commonjs"] as const).flatMap((packageType) => [
-    nodeCase(packageType, "node16", "node16", { supportsRequireOfEsm: false }),
-    nodeCase(packageType, "node18", "nodenext", {
-      supportsRequireOfEsm: false,
-    }),
-    nodeCase(packageType, "node20", "nodenext", { supportsRequireOfEsm: true }),
-    nodeCase(packageType, "nodenext", "nodenext", {
-      supportsRequireOfEsm: true,
-    }),
-  ]),
+  ...(["module", "commonjs"] as const).flatMap((packageType) =>
+    nodeModules.map((options) => ({ packageType, ...options })),
+  ),
   { packageType: "module", module: "esnext", moduleResolution: "bundler" },
   { packageType: "module", module: "preserve", moduleResolution: "bundler" },
   {
@@ -93,41 +74,64 @@ const cases: readonly ResolutionCase[] = [
   },
 ];
 
+const tsconfig = (
+  compilerOptions: Readonly<Record<string, string>>,
+  files: readonly string[],
+): string =>
+  JSON.stringify({
+    compilerOptions: {
+      strict: true,
+      noEmit: true,
+      skipLibCheck: false,
+      types: [],
+      ...compilerOptions,
+    },
+    files,
+  });
+
 describe.concurrent.each(compilers)("$name", (compiler) => {
   const { bin, legacy, ignoreDeprecations } = compiler;
   for (const testCase of cases.filter((c) => legacy || !c.legacyOnly)) {
-    const { packageType, module, moduleResolution, knownIssues, legacyOnly } =
-      testCase;
+    const { packageType, module, moduleResolution, legacyOnly } = testCase;
     const name = `"type": "${packageType}", module: ${module}, moduleResolution: ${moduleResolution}`;
-    const register = knownIssues?.length ? test.failing : test;
 
-    register(
-      knownIssues?.length ? `${name} [known: ${knownIssues.join("; ")}]` : name,
-      async () => {
-        const consumer = await createConsumer({
-          "package.json": JSON.stringify({ private: true, type: packageType }),
-          "tsconfig.json": JSON.stringify({
-            compilerOptions: {
-              module,
-              moduleResolution,
-              strict: true,
-              noEmit: true,
-              skipLibCheck: false,
-              types: [],
-              ...(legacyOnly && ignoreDeprecations
-                ? { ignoreDeprecations }
-                : {}),
-            },
-            files: ["index.ts"],
-          }),
-          "index.ts": typedSource,
-        });
+    test(name, async () => {
+      const consumer = await createConsumer({
+        "package.json": JSON.stringify({ private: true, type: packageType }),
+        "tsconfig.json": tsconfig(
+          {
+            module,
+            moduleResolution,
+            ...(legacyOnly && ignoreDeprecations ? { ignoreDeprecations } : {}),
+          },
+          ["index.ts"],
+        ),
+        "index.ts": typedSource,
+      });
 
-        const result = await consumer.run([bin, "-p", "tsconfig.json"]);
+      const result = await consumer.run([bin, "-p", "tsconfig.json"]);
 
-        expect(result.output).toBe("");
-        expect(result.exitCode).toBe(0);
-      },
-    );
+      expect(result.output).toBe("");
+      expect(result.exitCode).toBe(0);
+    });
   }
+
+  // The import and require conditions have separate declaration files, which
+  // must still agree on the `unique symbol` type of the MDC key
+  test("ESM module passes a machine to a CommonJS module", async () => {
+    const consumer = await createConsumer({
+      "package.json": JSON.stringify({ private: true, type: "module" }),
+      "tsconfig.json": tsconfig(
+        { module: "nodenext", moduleResolution: "nodenext" },
+        ["index.ts"],
+      ),
+      "index.ts": typedDualTypesSource,
+      "helper.cts": typedCjsHelperSource,
+    });
+
+    const result = await consumer.run([bin, "-p", "tsconfig.json"]);
+
+    expect(result.output).toBe("");
+    expect(result.exitCode).toBe(0);
+  });
 });

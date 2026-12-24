@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "emitDeclarationOnly": true,
+    // One tree, CommonJS-format (dist/cjs/package.json), for the require
+    // condition. The import condition's dist/index.d.ts re-exports it, so a
+    // project loading both builds sees one MDC unique symbol, not two
+    "outDir": "dist/cjs",
+    "declaration": true,
+    "declarationMap": true
+  },
+  "include": ["src"],
+  "exclude": ["src/**/__tests__"]
+}

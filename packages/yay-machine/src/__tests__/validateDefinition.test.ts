@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { defineMachine } from "../defineMachine";
+import { defineMachine } from "../defineMachine.js";
 
 type MachineState = { name: "machine"; data: number };
 

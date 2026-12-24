@@ -3,6 +3,7 @@ import { delimiter } from "node:path";
 import { createConsumer, removeConsumers } from "../consumerProject";
 import {
   cjsSource,
+  dualBuildSource,
   EXPECTED_STATE,
   esmSource,
   typedSource,
@@ -44,6 +45,11 @@ const runtimes = [
 const entrypoints = [
   { name: "ESM import (.mjs)", file: "index.mjs", source: esmSource },
   { name: "CommonJS require (.cjs)", file: "index.cjs", source: cjsSource },
+  {
+    name: "ESM import and CommonJS require together (.mjs)",
+    file: "index.mjs",
+    source: dualBuildSource,
+  },
   {
     name: "TypeScript, type-stripped (.ts)",
     file: "index.ts",

@@ -1,4 +1,4 @@
-import { MDC } from "./MachineDefinitionConfig";
+import { MDC } from "./MachineDefinitionConfig.js";
 
 export const YayMachine = {
   /**
