@@ -86,6 +86,40 @@ test("all diagrams in the built documentation", async ({ page }) => {
   expect(errors, "No client-side errors while rendering diagrams").toEqual([]);
 });
 
+test("uneven self-loop labels fit between the state and the chart edge", async ({
+  page,
+}) => {
+  await openPage(page, "/examples/stock-tickers/");
+  const loops = page.locator('ym-transition[from="connected"][to="connected"]');
+  await expect(loops).toHaveCount(3);
+
+  const clippedLabels = () =>
+    loops.evaluateAll((labels) => {
+      const chart = labels[0].closest("ym-chart")!;
+      const state = chart.querySelector('ym-state[name="connected"]')!;
+      const svg = chart.shadowRoot!.querySelector("svg")!;
+      const left = state.getBoundingClientRect().right;
+      const right = svg.getBoundingClientRect().right;
+      return labels
+        .filter((label) => {
+          const rect = label.getBoundingClientRect();
+          return rect.left < left || rect.right > right;
+        })
+        .map((label) => label.getAttribute("label"));
+    });
+
+  const wide = "UPDATE_TICKER_SUBSCRIPTIONS_AFTER_RECONNECT";
+  for (const names of [
+    [wide, "ADD", "DEL"],
+    ["ADD", "DEL", wide],
+  ]) {
+    await loops.evaluateAll((labels, names) => {
+      labels.forEach((label, i) => label.setAttribute("label", names[i]));
+    }, names);
+    await expect.poll(clippedLabels).toEqual([]);
+  }
+});
+
 test("stock ticker dynamically generated price diagram", async ({ page }) => {
   await openPage(page, "/examples/stock-tickers/");
   await expect(page.locator("ym-chart")).toHaveCount(1);

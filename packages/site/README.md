@@ -119,7 +119,8 @@ An interaction test checks that the stock ticker paths cross the centers of
 `CONNECT` and the three self-loop labels before and after connecting. A
 screenshot alone cannot verify the part of each path hidden by the label.
 In top-to-bottom charts, groups of three or more labeled self-loops share a
-vertical column so their paths stay visible as the state grows or shrinks.
+vertical column centered on the widest label's original position. This keeps
+the labels beside the state and within the chart even when their widths vary.
 
 ## Want to learn more?
 

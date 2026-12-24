@@ -182,7 +182,10 @@ const layoutGraph = (g: graphlib.Graph, direction: Direction) => {
     }
 
     labels[0].height = firstHeight;
-    const x = labels.reduce((sum, edge) => sum + edge.x, 0) / labels.length;
+    // Every label fits in the space Dagre reserved for the widest one.
+    const { x } = labels.reduce((widest, edge) =>
+      edge.width > widest.width ? edge : widest,
+    );
     for (const [i, edge] of labels.entries()) {
       edge.x = x;
       edge.y = node.y + (i - (labels.length - 1) / 2) * rowSpacing;
