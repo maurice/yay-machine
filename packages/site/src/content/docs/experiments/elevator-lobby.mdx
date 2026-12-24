@@ -1,0 +1,19 @@
+---
+title: Elevator lobby
+description: Ride between floors of the hand-drawn hotel
+draft: true
+---
+
+import { ElevatorLobby } from "./ElevatorLobby/ElevatorLobby";
+
+The lift starts at floor 2. Use **Up one floor** or **Down one floor** to ride
+between neighbouring floors. The existing elevator state machine controls the
+trip and landing-door cycle. The camera follows the lift, but the cab stays
+hidden behind the closed landing doors until they slide open at your stop.
+
+The view shows one full lobby and partial floors above and below. The wall
+position indicators are still static art samples showing floor 12, going down;
+the status below the scene reports the actual lift state. The call button is
+still a visual toggle.
+
+<ElevatorLobby client:load />
