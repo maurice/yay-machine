@@ -54,7 +54,7 @@ jobs:
           dry_run: ${{ inputs.dry_run }}
           # Without a version the action installs semantic-release@latest, and
           # 26+ needs a newer Node.js than the action's node24 runtime.
-          semantic_version: 25.0.9
+          semantic_version: 26.0.3
           # The "conventionalCommits" preset in .releaserc.json; 9.x matches
           # the conventional-changelog packages in semantic-release 25.
           extra_plugins: conventional-changelog-conventionalcommits@9
