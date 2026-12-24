@@ -95,6 +95,7 @@ Within the monorepo, TypeScript resolves `yay-machine` imports to `packages/yay-
 ### Commits
 
 - **Conventional commits** enforced by commitlint + husky. Format: `type(scope): subject`.
+- **Scopes decide what's released:** only unscoped (or `yay-machine`-scoped) commits trigger a release or appear in its notes. Give every commit that doesn't change the published package a scope, e.g. `fix(site):`, `feat(bench):`, `test(consumer-tests):`.
 - Releases are automated via semantic-release triggered manually from GitHub Actions (`release.yml`, with a dry-run option). The config is `packages/yay-machine/.releaserc.json`; it publishes with npm trusted publishing (OIDC, no token) and commits `packages/yay-machine/CHANGELOG.md` (generated, so oxfmt ignores it) to `main`. The library's `package.json` version stays `0.0.0` in git.
 
 ### Code organization
