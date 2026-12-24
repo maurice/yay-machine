@@ -93,10 +93,9 @@ import StateChart from "../../../../components/StateChart/StateChart.astro";
     }
   });
   guess.start();
-  gameEl.removeAttribute("data-demo-loading");
 </script>
 
-<div id="guess-game" class="not-content" data-demo-loading>
+<div id="guess-game" class="not-content">
   <div class="flex-row">
     <em>Guess the number!</em>
     <span id="counter-count"></span>

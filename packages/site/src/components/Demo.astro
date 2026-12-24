@@ -1,11 +1,34 @@
+---
+import { FullScreen } from "./FullScreen";
+
+interface Props {
+  readonly fullScreen?: boolean;
+}
+---
+
 <div class="demo">
   <div class="placeholder" role="status">
     Loading, please wait...
   </div>
-  <div class="demo-content">
-    <slot />
+  <div class="demo-content" data-demo-loading>
+    {Astro.props.fullScreen ? (
+      <FullScreen client:load>
+        <slot />
+      </FullScreen>
+    ) : (
+      <slot />
+    )}
   </div>
 </div>
+
+<script>
+  // The plain Astro demos initialize in module scripts before DOMContentLoaded.
+  document.addEventListener("DOMContentLoaded", () => {
+    for (const demo of document.querySelectorAll(".demo-content")) {
+      demo.removeAttribute("data-demo-loading");
+    }
+  });
+</script>
 
 <style>
   .placeholder {

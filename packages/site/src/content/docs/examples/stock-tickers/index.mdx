@@ -27,14 +27,11 @@ This example has two machines:
 
 ## Try it
 
-import { FullScreen } from "../../../../components";
 import Demo from "../../../../components/Demo.astro";
 import { StockTickers } from "./StockTickers";
 
-<Demo>
-  <FullScreen client:load>
-    <StockTickers client:only="react" />
-  </FullScreen>
+<Demo fullScreen>
+  <StockTickers client:only="react" />
 </Demo>
 
 The demo simulates the `/api/stock-prices` WebSocket in your browser. It generates prices locally without sending any network traffic to that endpoint.

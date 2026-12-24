@@ -28,14 +28,11 @@ The machine controls the motor and tape head in `onEnter()`. Both Pause and Stop
 
 Press **PLAY** to watch _Seaside '94_. Try pausing just as the dog jumps, or press **REW** or **FF** repeatedly to cycle through 2×, 3×, 4× and back to 2×. The button on the TV switches between 4:3 and 16:9.
 
-import { FullScreen } from "../../../../components";
 import Demo from "../../../../components/Demo.astro";
 import { Tape } from "./Tape";
 
-<Demo>
-  <FullScreen client:load>
-    <Tape client:only="react" />
-  </FullScreen>
+<Demo fullScreen>
+  <Tape client:only="react" />
 </Demo>
 
 import { Aside, Code, Tabs, TabItem } from "@astrojs/starlight/components";

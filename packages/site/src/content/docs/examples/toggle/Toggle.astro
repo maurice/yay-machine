@@ -96,11 +96,10 @@ import StateChart from "../../../../components/StateChart/StateChart.astro";
   const wrapperEl = document.querySelector(
     ".toggle-wrapper",
   )! as HTMLDivElement;
-  wrapperEl.removeAttribute("data-demo-loading");
   setTimeout(() => wrapperEl.style.setProperty("--transition", "0.3s"), 500);
 </script>
 
-<div class="toggle-wrapper" data-demo-loading>
+<div class="toggle-wrapper">
   <input type="checkbox" id="toggle" />
   <label for="toggle">Toggle</label>
 </div>
