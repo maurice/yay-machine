@@ -36,6 +36,11 @@ wired into Astro by `stylex.integration.mjs`:
 
 ## Commands
 
+In VS Code Agents, **Run → Install dependencies** runs automatically for new
+agent worktrees and can also be run manually. In a fresh worktree, run
+`bun run build --filter=yay-machine` from the project root before selecting
+**Run → Start docs dev server**.
+
 All commands are run from the root of the project, from a terminal:
 
 | Command                | Action                                           |
