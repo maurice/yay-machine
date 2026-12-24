@@ -64,7 +64,7 @@ This job uses [semantic-release](https://github.com/semantic-release/semantic-re
 
 The job publishes to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers), so no npm token is needed.
 The package's trusted publisher on npmjs.com names this repository, the `release.yml` workflow and the `release` environment.
-GitHub operations use the `YAY_MACHINE_PAT` secret of the `release` environment, which needs write access to contents, issues and pull requests.
+GitHub operations use the job's `GITHUB_TOKEN`, so no personal access token is needed either.
 
 The version in `packages/yay-machine/package.json` stays `0.0.0` in git: semantic-release sets the real version only in the published package.
 
