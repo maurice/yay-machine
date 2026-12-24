@@ -1,5 +1,5 @@
 import dagre, { type graphlib } from "@dagrejs/dagre";
-import { curveBasis, line } from "d3-shape";
+import { curveCatmullRom, line } from "d3-shape";
 import type { ReactiveController } from "lit";
 import type { Point, Points } from "./types";
 import type { YmChart } from "./YmChart";
@@ -7,7 +7,8 @@ import type { YmChart } from "./YmChart";
 const curveDrawer = line<Point>()
   .x((p) => p.x)
   .y((p) => p.y)
-  .curve(curveBasis);
+  // passes through every layout point, so edges go through their labels
+  .curve(curveCatmullRom.alpha(0.5));
 
 const drawCurve = (p: Points | undefined) => (p && curveDrawer(p)) || "";
 
@@ -24,82 +25,73 @@ const intersectRect = (
   return { x: node.x + dx * scale, y: node.y + dy * scale };
 };
 
+type Box = { x: number; y: number; width: number; height: number };
+
+const SELF_LOOP_GAP = 6;
+
+// Dagre puts a state's self-loop labels in a row beside it (right in TB, below
+// in LR). The nearest loop runs straight to its label; each further loop arcs
+// over and under the nearer labels, so no loop is hidden behind another label.
 const selfLoopPoints = (
-  node: { x: number; y: number; width: number; height: number },
-  edge: { x: number; y: number },
+  node: Box,
+  label: Box,
   direction: "LR" | "TB" | undefined,
+  index: number,
 ): Points => {
-  if (direction === "LR") {
-    const side = node.y + node.height / 2;
-    const distance = edge.y - side;
-    const halfWidth = node.width / 2;
-    const first = {
-      x: node.x - halfWidth,
-      y: side + (2 * distance) / 3,
-    };
-    const second = {
-      x: node.x - halfWidth,
-      y: side + (5 * distance) / 6,
-    };
-    const third = {
-      x: node.x + halfWidth,
-      y: side + (5 * distance) / 6,
-    };
-    const fourth = {
-      x: node.x + halfWidth,
-      y: side + (2 * distance) / 3,
-    };
+  // work in a frame where the labels are to the right of the state
+  const flip = direction === "LR";
+  const point = (p: Point): Point => (flip ? { x: p.y, y: p.x } : p);
+  const box = (b: Box): Box =>
+    flip ? { x: b.y, y: b.x, width: b.height, height: b.width } : b;
+  const n = box(node);
+  const l = box(label);
+
+  const labelLeft = l.x - l.width / 2;
+  const right = n.x + n.width / 2;
+  if (index === 0) {
+    const out = { x: right + SELF_LOOP_GAP, y: l.y - l.height / 4 };
+    const back = { x: out.x, y: l.y + l.height / 4 };
     return [
-      intersectRect(node, first),
-      first,
-      second,
-      { x: node.x, y: edge.y },
-      third,
-      fourth,
-      intersectRect(node, fourth),
-    ];
+      intersectRect(n, out),
+      out,
+      { x: labelLeft, y: l.y },
+      back,
+      intersectRect(n, back),
+    ].map(point);
   }
 
-  const side = node.x + node.width / 2;
-  const distance = edge.x - side;
-  const halfHeight = node.height / 2;
-  const first = {
-    x: side + (2 * distance) / 3,
-    y: node.y - halfHeight,
-  };
-  const second = {
-    x: side + (5 * distance) / 6,
-    y: node.y - halfHeight,
-  };
-  const third = {
-    x: side + (5 * distance) / 6,
-    y: node.y + halfHeight,
-  };
-  const fourth = {
-    x: side + (2 * distance) / 3,
-    y: node.y + halfHeight,
-  };
+  const offset = l.height / 2 + SELF_LOOP_GAP * index;
+  // leave and re-enter a tall state from its side, otherwise from its top and
+  // bottom, further in from the corner for each outer loop
+  const x = Math.max(n.x, right - 2 * SELF_LOOP_GAP * index);
+  const [leave, enter] =
+    n.height / 2 > offset
+      ? [
+          { x: right, y: l.y - offset },
+          { x: right, y: l.y + offset },
+        ]
+      : [
+          { x, y: n.y - n.height / 2 },
+          { x, y: n.y + n.height / 2 },
+        ];
+  const near = Math.max(x + SELF_LOOP_GAP, right + SELF_LOOP_GAP / 2);
   return [
-    intersectRect(node, first),
-    first,
-    second,
-    { x: edge.x, y: node.y },
-    third,
-    fourth,
-    intersectRect(node, fourth),
-  ];
+    leave,
+    { x: near, y: l.y - offset },
+    { x: labelLeft - SELF_LOOP_GAP, y: l.y - offset },
+    { x: labelLeft, y: l.y },
+    { x: labelLeft - SELF_LOOP_GAP, y: l.y + offset },
+    { x: near, y: l.y + offset },
+    enter,
+  ].map(point);
 };
-
-// the arrow marker extends 6px past the end of its line, and its tip should
-// stop short of the 3px focus ring around the current state
-const ARROW_GAP = 6 + 3;
 
 const clipPath = (paths: SVGGElement, points: Points) => {
   const [hit, line] = paths.getElementsByTagName("path");
   line.setAttribute("d", drawCurve(points));
 
   const length = line.getTotalLength();
-  const end = line.getPointAtLength(length - ARROW_GAP);
+  const end = line.getPointAtLength(length - 5);
   const newPoints = [...points.slice(0, -1), end];
   const clippedCurve = drawCurve(newPoints);
   line.setAttribute("d", clippedCurve);
@@ -212,15 +204,30 @@ export class LayoutController implements ReactiveController {
       });
     }
 
+    const selfLoopCount = new Map<string, number>();
+    for (const { from, to } of transitions) {
+      if (from === to) {
+        selfLoopCount.set(from, (selfLoopCount.get(from) ?? 0) + 1);
+      }
+    }
+
     for (const transition of transitions) {
       const rect = transition.getBoundingClientRect();
+      // reserve room for outer self-loops to arc around the labels
+      const loopRoom =
+        2 * SELF_LOOP_GAP * ((selfLoopCount.get(transition.from) ?? 1) - 1);
+      const lr = this.host.direction === "LR";
       g.setEdge(
         transition.from,
         transition.to,
         {
           label: transition.label,
-          width: rect.width,
-          height: rect.height,
+          width:
+            rect.width +
+            (transition.from === transition.to && lr ? loopRoom : 0),
+          height:
+            rect.height +
+            (transition.from === transition.to && !lr ? loopRoom : 0),
           labelpos: "c",
         },
         transition.label,
@@ -245,20 +252,45 @@ export class LayoutController implements ReactiveController {
 
     const edges = g.edges();
     const lines = Array.from(this.host.transitionLines ?? []);
+
+    // order each state's self-loops by how far their label is from the state
+    const selfLoopIndex = new Map<number, number>();
+    const across = this.host.direction === "LR" ? "y" : "x";
+    const selfLoops = new Map<string, number[]>();
+    for (const [index, { from, to }] of Array.from(transitions).entries()) {
+      if (from === to) {
+        selfLoops.set(from, [...(selfLoops.get(from) ?? []), index]);
+      }
+    }
+    for (const loops of selfLoops.values()) {
+      loops
+        .toSorted((a, b) => g.edge(edges[a])[across] - g.edge(edges[b])[across])
+        .forEach((index, order) => selfLoopIndex.set(index, order));
+    }
+
     let i = 0;
     for (; i < transitions.length; i++) {
       const transition = transitions[i];
       const edge = g.edge(edges[i]);
-      if (transition.from === transition.to) {
+      const rect = transition.getBoundingClientRect();
+      const label = {
+        x: edge["x"],
+        y: edge["y"],
+        width: rect.width,
+        height: rect.height,
+      };
+      const loopIndex = selfLoopIndex.get(i);
+      if (loopIndex !== undefined) {
         // Dagre 3.1 places self-loop spline points around the label, not the state.
         edge.points = selfLoopPoints(
           g.node(transition.from),
-          edge,
+          label,
           this.host.direction,
+          loopIndex,
         );
       }
-      transition.style.top = `${edge["y"] - edge["height"] / 2}px`;
-      transition.style.left = `${edge["x"] - edge["width"] / 2}px`;
+      transition.style.top = `${label.y - label.height / 2}px`;
+      transition.style.left = `${label.x - label.width / 2}px`;
       if (
         edge.points.every(
           (it: Point) => !Number.isNaN(it.x) && !Number.isNaN(it.y),

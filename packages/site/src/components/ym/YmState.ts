@@ -1,4 +1,4 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, type PropertyValues, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { AnimateStateController } from "./CurrentStateController";
@@ -117,6 +117,16 @@ export class YmState extends LitElement {
 
     // oxlint-disable-next-line no-new -- Lit reactive controller registers itself with the host
     new AnimateStateController(this);
+  }
+
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    if (changedProperties.has("data") && this.data) {
+      const entries = Object.entries(this.data).filter(
+        ([, value]) => value !== undefined,
+      );
+      // without any data, don't reflect the attribute or render an empty section
+      this.data = entries.length ? Object.fromEntries(entries) : undefined;
+    }
   }
 
   override render() {
