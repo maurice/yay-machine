@@ -61,7 +61,7 @@ export const Tooltip: FC<TooltipProps> = ({ xstyle, show, children }) => {
       timeout={500}
       unmountOnExit
       // flush the `exited` styles so that `entering` animates from them
-      onEnter={() => void nodeRef.current?.offsetHeight}
+      onEnter={() => void nodeRef.current?.getBoundingClientRect()}
     >
       {(status) => (
         <div
