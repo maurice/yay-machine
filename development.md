@@ -8,8 +8,9 @@ Install [Bun](https://bun.com/docs/installation) and use the version pinned in
 `package.json#packageManager`. CI reads the Bun version from the same file.
 Commit `bun.lock` when changing dependencies. CI uses `bun install --frozen-lockfile`.
 
-Node/npm are only required by the semantic-release publishing workflow, not for
-local development.
+Node.js and npm are needed for the consumer tests (`packages/consumer-tests`),
+which pack the library with npm and run it under Node, and for the
+semantic-release publishing workflow. Use the Node version in `.node-version`.
 
 ## Initial setup
 
