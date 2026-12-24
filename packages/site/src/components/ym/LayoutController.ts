@@ -60,17 +60,27 @@ const intersectRect = (node: Box, point: Point) => {
   return { x: node.x + dx * scale, y: node.y + dy * scale };
 };
 
-const stackedLoopPoints = (node: Box, label: Box): Points => {
+const stackedLoopPoints = (
+  node: Box,
+  label: Box,
+  columnLeft: number,
+): Points => {
   const side = node.x + node.width / 2;
-  const x = (side + label.x) / 2;
+  const midpoint = (side + label.x) / 2;
+  // If the bend would land inside the column, turn in the gap and guide
+  // the spline into its own row at the column edge.
+  const crowded = midpoint >= columnLeft;
+  const x = crowded ? (side + columnLeft) / 2 : midpoint;
   const out = { x, y: label.y - label.height / 2 };
   const back = { x, y: label.y + label.height / 2 };
   return [
     intersectRect(node, out),
     out,
+    ...(crowded ? [{ x: columnLeft, y: out.y }] : []),
     { x: label.x, y: label.y - label.height / 3 },
     { x: label.x, y: label.y },
     { x: label.x, y: label.y + label.height / 3 },
+    ...(crowded ? [{ x: columnLeft, y: back.y }] : []),
     back,
     intersectRect(node, back),
   ];
@@ -183,13 +193,14 @@ const layoutGraph = (g: graphlib.Graph, direction: Direction) => {
 
     labels[0].height = firstHeight;
     // Every label fits in the space Dagre reserved for the widest one.
-    const { x } = labels.reduce((widest, edge) =>
+    const { x, width } = labels.reduce((widest, edge) =>
       edge.width > widest.width ? edge : widest,
     );
+    const columnLeft = x - width / 2;
     for (const [i, edge] of labels.entries()) {
       edge.x = x;
       edge.y = node.y + (i - (labels.length - 1) / 2) * rowSpacing;
-      edge.points = stackedLoopPoints(node, edge);
+      edge.points = stackedLoopPoints(node, edge, columnLeft);
     }
   }
 };

@@ -121,6 +121,8 @@ screenshot alone cannot verify the part of each path hidden by the label.
 In top-to-bottom charts, groups of three or more labeled self-loops share a
 vertical column centered on the widest label's original position. This keeps
 the labels beside the state and within the chart even when their widths vary.
+If a loop would bend inside that column, it turns in the gap beside the state
+instead so its path stays clear of neighboring loop labels.
 
 ## Want to learn more?
 
