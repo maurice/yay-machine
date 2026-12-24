@@ -124,6 +124,15 @@ the labels beside the state and within the chart even when their widths vary.
 If a loop would bend inside that column, it turns in the gap beside the state
 instead so its path stays clear of neighboring loop labels.
 
+Edge-case tests capture layouts that the renderer supports but no documentation
+diagram exercises, such as a very wide stacked self-loop label first or last.
+Each one replaces the first chart on the visualizer page with synthetic
+`ym-chart` markup and saves an `edge-case-<name>.png` baseline. To add one, add
+a fixture to `edgeCases` in `visual-tests/diagrams.spec.ts`. Before you commit
+the new baseline, disable the code that handles the case, rebuild, and confirm
+the screenshot fails. Use a geometry assertion as well when a path can hide
+behind an opaque label.
+
 ## Want to learn more?
 
 Check out [Starlight’s docs](https://starlight.astro.build/), read [the Astro documentation](https://docs.astro.build), or jump into the [Astro Discord server](https://astro.build/chat).

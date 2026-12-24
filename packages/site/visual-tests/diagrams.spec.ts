@@ -86,6 +86,61 @@ test("all diagrams in the built documentation", async ({ page }) => {
   expect(errors, "No client-side errors while rendering diagrams").toEqual([]);
 });
 
+interface ChartFixture {
+  readonly states: readonly string[];
+  readonly transitions: readonly (readonly [
+    from: string,
+    to: string,
+    label: string,
+  ])[];
+}
+
+const selfLoops = (...labels: string[]): ChartFixture => ({
+  states: ["connected"],
+  transitions: labels.map((label) => ["connected", "connected", label]),
+});
+
+const wideLabel = "UPDATE_TICKER_SUBSCRIPTIONS_AFTER_RECONNECT";
+
+// Layouts the renderer supports that no documentation diagram exercises.
+const edgeCases: Record<string, ChartFixture> = {
+  // The column starts close to the state, so each loop bends in the gap
+  // before entering its own row. The wide label stays inside the chart.
+  "stacked-loops-widest-first": selfLoops(wideLabel, "ADD", "DEL"),
+  // The column is centered on the widest label, which keeps it clear of the
+  // state even though the short labels are closest to it.
+  "stacked-loops-widest-last": selfLoops("ADD", "DEL", wideLabel),
+};
+
+for (const [name, fixture] of Object.entries(edgeCases)) {
+  test(`edge case: ${name}`, async ({ page }) => {
+    await openPage(page, "/experiments/visualizer/");
+    const diagram = page.locator("ym-chart").first();
+    await diagram.evaluate(async (existing, { states, transitions }) => {
+      await Promise.all(
+        ["ym-chart", "ym-state", "ym-transition"].map((tag) =>
+          customElements.whenDefined(tag),
+        ),
+      );
+      const chart = document.createElement("ym-chart");
+      for (const name of states) {
+        const state = document.createElement("ym-state");
+        state.setAttribute("name", name);
+        chart.append(state);
+      }
+      for (const [from, to, label] of transitions) {
+        const transition = document.createElement("ym-transition");
+        transition.setAttribute("from", from);
+        transition.setAttribute("to", to);
+        transition.setAttribute("label", label);
+        chart.append(transition);
+      }
+      existing.replaceWith(chart);
+    }, fixture);
+    await captureDiagram(diagram, `edge-case-${name}.png`);
+  });
+}
+
 test("stacked self-loops stay in bounds and clear of neighboring loop labels", async ({
   page,
 }) => {
@@ -124,10 +179,9 @@ test("stacked self-loops stay in bounds and clear of neighboring loop labels", a
         .map((label) => label.getAttribute("label"));
     });
 
-  const wide = "UPDATE_TICKER_SUBSCRIPTIONS_AFTER_RECONNECT";
   for (const names of [
-    [wide, "ADD", "DEL"],
-    ["ADD", "DEL", wide],
+    [wideLabel, "ADD", "DEL"],
+    ["ADD", "DEL", wideLabel],
   ]) {
     await loops.evaluateAll((labels, names) => {
       labels.forEach((label, i) => label.setAttribute("label", names[i]));
