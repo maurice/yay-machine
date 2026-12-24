@@ -46,20 +46,23 @@ const styles = stylex.create({
   },
 });
 
-const mapData: MapData<TickersState> = (state) => ({
-  symbols: Object.fromEntries(
-    Object.entries(state.symbols).map(([symbol]) => [
-      symbol,
-      `«priceMachine: ${symbol}»`,
-    ]),
-  ),
-  subscriptions: Object.fromEntries(
-    Object.entries(state.subscriptions).map(([subId, symbol]) => [
-      subId,
-      symbol,
-    ]),
-  ),
-});
+const mapData: MapData<TickersState> = (state) =>
+  state.name !== "connected"
+    ? {}
+    : {
+        symbols: Object.fromEntries(
+          Object.entries(state.symbols).map(([symbol]) => [
+            symbol,
+            `«priceMachine: ${symbol}»`,
+          ]),
+        ),
+        subscriptions: Object.fromEntries(
+          Object.entries(state.subscriptions).map(([subId, symbol]) => [
+            subId,
+            symbol,
+          ]),
+        ),
+      };
 
 export const Visualizer: FC = () => {
   const { machine, state } = useContext(TickersContext);
@@ -95,8 +98,7 @@ export const Visualizer: FC = () => {
               <div>Not started</div>
             ))}
           {showViz &&
-            state &&
-            Object.keys(state.symbols).length > 0 &&
+            state?.name === "connected" &&
             Object.entries(state.symbols).map(([symbol, price]) => (
               <div {...stylex.props(styles.machine)} key={symbol}>
                 <div {...stylex.props(styles.machineLabel, styles.notFirst)}>

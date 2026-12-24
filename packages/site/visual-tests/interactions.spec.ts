@@ -31,16 +31,19 @@ test("stock subscriptions wait for the simulated price feed to load", async ({
     await page.clock.install();
     await page.clock.pauseAt(new Date());
 
-    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    const connect = page.getByRole("button", { name: "Connect", exact: true });
     const stock = page
       .getByTestId("stocks")
       .first()
       .getByTestId("ticker-price")
       .first();
     const subscribe = stock.locator("button");
+    await expect(connect).toBeDisabled();
     await expect(subscribe).toBeDisabled();
 
     feedBlocked.resolve();
+    await connect.click();
+    await page.clock.runFor(100);
     await expect(subscribe).toBeEnabled();
     await subscribe.click();
     await page.clock.runFor(2_500);
@@ -86,11 +89,11 @@ test("stock subscriptions share prices and clean up independently", async ({
   const second = stocks.nth(1).getByTestId("ticker-price").first();
 
   await connect.click();
-  await expect(first.locator("button")).toBeEnabled();
   await page.clock.runFor(100);
+  await expect(first.locator("button")).toBeEnabled();
   await first.locator("button").click();
   await second.locator("button").click();
-  await expect(disconnect).toBeDisabled();
+  await expect(disconnect).toBeEnabled();
   await page.clock.runFor(2_000);
   await expect(first.getByTestId("ticker-value")).not.toHaveText("");
   const firstPrice = await first.getByTestId("ticker-value").innerText();
@@ -103,12 +106,21 @@ test("stock subscriptions share prices and clean up independently", async ({
   await expect(second.getByTestId("ticker-value")).not.toHaveText(firstPrice);
 
   await second.locator("button").click();
-  await expect(disconnect).toBeEnabled();
+  await expect(second.getByTestId("ticker-value")).toHaveText("");
+
+  // disconnecting ends every subscription
+  await first.locator("button").click();
+  await page.clock.runFor(2_500);
+  await expect(first.getByTestId("ticker-value")).not.toHaveText("");
   await disconnect.click();
   await expect(connect).toBeEnabled();
+  await expect(disconnect).toBeDisabled();
+  await expect(first.locator("button")).toBeDisabled();
+  await expect(first.getByTestId("ticker-value")).toHaveText("");
+
   await connect.click();
-  await expect(first.locator("button")).toBeEnabled();
   await page.clock.runFor(100);
+  await expect(first.locator("button")).toBeEnabled();
   await first.locator("button").click();
   await page.clock.runFor(2_500);
   await expect(first.getByTestId("ticker-value")).not.toHaveText("");
@@ -116,7 +128,7 @@ test("stock subscriptions share prices and clean up independently", async ({
   expect(networkSockets).toEqual([]);
 });
 
-test("a stock connection can be restarted before its socket opens", async ({
+test("a stock connection can be cancelled before its socket opens", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -136,12 +148,13 @@ test("a stock connection can be restarted before its socket opens", async ({
     .getByTestId("ticker-price")
     .first();
   await connect.click();
-  await expect(stock.locator("button")).toBeEnabled();
+  await expect(disconnect).toBeEnabled();
+  await expect(stock.locator("button")).toBeDisabled();
   await disconnect.click();
   await expect(connect).toBeEnabled();
   await connect.click();
-  await expect(stock.locator("button")).toBeEnabled();
   await page.clock.runFor(100);
+  await expect(stock.locator("button")).toBeEnabled();
   await stock.locator("button").click();
   await page.clock.runFor(2_500);
 

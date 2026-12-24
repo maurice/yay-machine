@@ -1,6 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
 import { type FC, useContext } from "react";
-import { useConnected } from "./connected";
 import { TickersContext } from "./TickersContext";
 
 const styles = stylex.create({
@@ -12,40 +11,31 @@ const styles = stylex.create({
 });
 
 export const ConnectionControls: FC = () => {
-  const tickers = useContext(TickersContext);
-  const [connected, setConnected] = useConnected();
-
-  const onConnect = () => {
-    setConnected(true);
-  };
-
-  const onDisconnect = () => {
-    setConnected(false);
-  };
+  const { state, send, feedError } = useContext(TickersContext) ?? {};
 
   return (
     <div {...stylex.props(styles.startStop)}>
       <button
         type="button"
-        disabled={connected || tickers?.feedError !== undefined}
-        onClick={onConnect}
+        disabled={!send || state?.name !== "disconnected"}
+        onClick={() => send?.({ type: "CONNECT" })}
       >
         Connect
       </button>
       <button
         type="button"
-        disabled={
-          !connected ||
-          (tickers?.state && Object.keys(tickers?.state.symbols).length > 0)
-        }
-        onClick={onDisconnect}
+        disabled={!send || state?.name === "disconnected"}
+        onClick={() => send?.({ type: "DISCONNECT" })}
       >
         Disconnect
       </button>
-      {tickers?.feedError !== undefined && (
+      {state?.name === "disconnected" && state.errorMessage !== undefined && (
+        <p role="alert">{state.errorMessage}</p>
+      )}
+      {feedError !== undefined && (
         <p role="alert">
           Unable to load the simulated price feed. Reload to try again.{" "}
-          {tickers.feedError}
+          {feedError}
         </p>
       )}
     </div>

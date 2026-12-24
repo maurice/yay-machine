@@ -3,9 +3,8 @@ import {
   type TickersState,
   tickerMachine,
 } from "@yay-machine/example-machines";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { MachineInstanceOf } from "yay-machine";
-import { useConnected } from "./connected";
 import type { createPriceSocketLoopback } from "./priceSocket";
 
 type TickerMachine = MachineInstanceOf<typeof tickerMachine>;
@@ -20,47 +19,40 @@ export interface Tickers {
 }
 
 const getInitialState = (): TickersState => ({
-  name: "connecting",
+  name: "disconnected",
   url: `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/api/stock-prices`,
-  symbols: {},
-  subscriptions: {},
 });
 
 export const useTickers = (): Tickers => {
-  const [connected] = useConnected();
   const [withPriceSocket, setWithPriceSocket] = useState<PriceSocketLoopback>();
   const [feedError, setFeedError] = useState<string>();
-  const [tickers, setTickers] = useState<Tickers | undefined>();
+  const [tickers, setTickers] = useState<Tickers>({});
+  const { machine } = tickers;
 
   useEffect(() => {
-    const initialState = getInitialState();
-    const tickers = tickerMachine.newInstance({ initialState });
-    const started = connected && withPriceSocket !== undefined;
-
-    const unsubscribe = tickers.subscribe(({ state, event }) => {
-      setTickers({
-        machine: tickers,
-        state,
-        event,
-        // oxlint-disable-next-line typescript/unbound-method -- machine methods are closures and never use `this`
-        send: started ? tickers.send : undefined,
-      });
+    const machine = tickerMachine
+      .newInstance({ initialState: getInitialState() })
+      .start();
+    const unsubscribe = machine.subscribe(({ state, event }) => {
+      setTickers({ machine, state, event });
     });
-
-    if (started) {
-      withPriceSocket(initialState.url, () => tickers.start());
-    }
 
     return () => {
       unsubscribe();
-      if (started) {
-        tickers.stop();
-        for (const price of Object.values(tickers.state.symbols)) {
-          price.stop();
-        }
-      }
+      machine.stop();
     };
-  }, [connected, withPriceSocket]);
+  }, []);
+
+  const send = useMemo(
+    () =>
+      machine && withPriceSocket
+        ? (event: TickersEvent) => {
+            // the machine opens its socket when it receives `CONNECT`
+            withPriceSocket(machine.state.url, () => machine.send(event));
+          }
+        : undefined,
+    [machine, withPriceSocket],
+  );
 
   useEffect(() => {
     let active = true;
@@ -83,5 +75,5 @@ export const useTickers = (): Tickers => {
     };
   }, []);
 
-  return feedError !== undefined ? { ...tickers, feedError } : (tickers ?? {});
+  return { ...tickers, send, feedError };
 };

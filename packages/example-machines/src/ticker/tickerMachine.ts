@@ -1,8 +1,21 @@
 import { defineMachine } from "yay-machine";
 import { type PriceMachine, priceMachine } from "../price/priceMachine";
 
-interface CommonState {
+interface DisconnectedState {
+  readonly name: "disconnected";
   readonly url: string;
+  readonly errorMessage?: string;
+}
+
+interface ConnectingState {
+  readonly name: "connecting";
+  readonly url: string;
+}
+
+interface ConnectedState {
+  readonly name: "connected";
+  readonly url: string;
+  readonly socket: WebSocket;
   readonly symbols: Record</* symbol */ string, PriceMachine>;
   readonly subscriptions: Record<
     /* subscriptionId */ string,
@@ -10,33 +23,23 @@ interface CommonState {
   >;
 }
 
-interface ConnectingState extends CommonState {
-  readonly name: "connecting";
-}
+export type TickersState = DisconnectedState | ConnectingState | ConnectedState;
 
-interface ConnectedState extends CommonState {
-  readonly name: "connected";
-  readonly socket: WebSocket;
+interface ConnectEvent {
+  readonly type: "CONNECT";
 }
-
-interface ConnectionErrorState extends CommonState {
-  readonly name: "connectionError";
-  readonly errorMessage: string;
-}
-
-export type TickersState =
-  | ConnectingState
-  | ConnectedState
-  | ConnectionErrorState;
 
 interface ConnectedEvent {
   readonly type: "CONNECTED";
   readonly socket: WebSocket;
 }
 
-interface ConnectionErrorEvent {
-  readonly type: "CONNECTION_ERROR";
-  readonly errorMessage: string;
+interface DisconnectEvent {
+  readonly type: "DISCONNECT";
+}
+
+interface ConnectionClosedEvent {
+  readonly type: "CONNECTION_CLOSED";
 }
 
 interface ReceivedDataEvent {
@@ -56,152 +59,213 @@ interface RemoveTickerEvent {
 }
 
 export type TickersEvent =
+  | ConnectEvent
   | ConnectedEvent
-  | ConnectionErrorEvent
+  | DisconnectEvent
+  | ConnectionClosedEvent
   | ReceivedDataEvent
   | AddTickerEvent
   | RemoveTickerEvent;
+
+const closeConnection = ({ socket, symbols }: ConnectedState) => {
+  socket.close();
+  for (const price of Object.values(symbols)) {
+    price.stop();
+  }
+};
 
 /**
  * A multi-symbol, multi-client stock tickers machine modelling active subscriptions and API integration.
  */
 export const tickerMachine = defineMachine<TickersState, TickersEvent>({
-  initialState: {
-    name: "connecting",
-    url: undefined!,
-    symbols: {},
-    subscriptions: {},
-  },
-  onStart: ({ state, send }) => {
-    // connect to remote service and setup event handlers
-    const socket = new WebSocket(state.url);
-    socket.addEventListener("open", () => send({ type: "CONNECTED", socket }));
-    socket.addEventListener("error", () =>
-      send({ type: "CONNECTION_ERROR", errorMessage: "WebSocket error" }),
-    );
-    socket.addEventListener("message", (e) =>
-      send({ type: "RECEIVED_DATA", data: e.data }),
-    );
-
-    return () => socket.close();
-  },
+  initialState: { name: "disconnected", url: undefined! },
   states: {
+    disconnected: {
+      on: {
+        CONNECT: {
+          to: "connecting",
+          data: ({ state }) => ({ url: state.url }),
+        },
+      },
+    },
     connecting: {
+      onEnter: ({ state, send }) => {
+        // connect to remote service and wait for it to open
+        const socket = new WebSocket(state.url);
+        const listeners = new AbortController();
+        const { signal } = listeners;
+        socket.addEventListener(
+          "open",
+          () => send({ type: "CONNECTED", socket }),
+          { signal },
+        );
+        socket.addEventListener(
+          "close",
+          () => send({ type: "CONNECTION_CLOSED" }),
+          { signal },
+        );
+
+        return () => {
+          listeners.abort();
+          // once open, the socket belongs to the connected state
+          if (socket.readyState !== WebSocket.OPEN) {
+            socket.close();
+          }
+        };
+      },
       on: {
         CONNECTED: {
           to: "connected",
-          data: ({ state, event }) => ({ ...state, socket: event.socket }),
+          data: ({ state, event }) => ({
+            url: state.url,
+            socket: event.socket,
+            symbols: {},
+            subscriptions: {},
+          }),
+        },
+        DISCONNECT: {
+          to: "disconnected",
+          data: ({ state }) => ({ url: state.url }),
+        },
+        CONNECTION_CLOSED: {
+          to: "disconnected",
+          data: ({ state }) => ({
+            url: state.url,
+            errorMessage: "Unable to connect",
+          }),
         },
       },
     },
     connected: {
-      onEnter: ({ state, event }) => {
-        // subscribe for all symbols added so far
-        if (event?.type === "CONNECTED") {
-          const symbols = Object.keys(state.symbols);
-          if (symbols.length) {
-            state.socket.send(`subscribe:${symbols.join(",")}`);
-          }
-        }
+      onEnter: ({ state, send }) => {
+        // the state is re-entered whenever tickers change, so this effect
+        // only listens to the socket, and transitions out of the state close it
+        const listeners = new AbortController();
+        const { signal } = listeners;
+        state.socket.addEventListener(
+          "message",
+          (e) => send({ type: "RECEIVED_DATA", data: e.data }),
+          { signal },
+        );
+        state.socket.addEventListener(
+          "close",
+          () => send({ type: "CONNECTION_CLOSED" }),
+          { signal },
+        );
+
+        return () => listeners.abort();
+      },
+      on: {
+        ADD_TICKER: [
+          {
+            to: "connected",
+            when: ({ state, event }) => !(event.symbol in state.symbols),
+            data: ({ state, event }) => ({
+              ...state,
+              symbols: {
+                ...state.symbols,
+                [event.symbol]: priceMachine.newInstance().start(),
+              },
+              subscriptions: {
+                ...state.subscriptions,
+                [event.subscriptionId]: event.symbol,
+              },
+            }),
+            onTransition: ({ state, event }) => {
+              // subscribe for the new symbol
+              state.socket.send(`subscribe:${event.symbol}`);
+            },
+          },
+          {
+            to: "connected",
+            data: ({ state, event }) => ({
+              ...state,
+              subscriptions: {
+                ...state.subscriptions,
+                [event.subscriptionId]: event.symbol,
+              },
+            }),
+          },
+        ],
+        REMOVE_TICKER: [
+          {
+            to: "connected",
+            when: ({ state, event }) => {
+              const symbol = state.subscriptions[event.subscriptionId];
+              const symbols = Object.values(state.subscriptions);
+              return (
+                event.subscriptionId in state.subscriptions &&
+                symbols.filter((it) => it === symbol).length === 1
+              );
+            },
+            data: ({ state, event }) => {
+              const { [event.subscriptionId]: symbol, ...subscriptions } =
+                state.subscriptions;
+              const { [symbol]: ticker, ...symbols } = state.symbols;
+              ticker.stop();
+              return {
+                ...state,
+                symbols,
+                subscriptions,
+              };
+            },
+            onTransition: ({ state, event }) => {
+              // unsubscribe for the symbol
+              state.socket.send(
+                `unsubscribe:${state.subscriptions[event.subscriptionId]}`,
+              );
+            },
+          },
+          {
+            to: "connected",
+            when: ({ state, event }) =>
+              event.subscriptionId in state.subscriptions,
+            data: ({ state, event }) => {
+              const { [event.subscriptionId]: symbol, ...subscriptions } =
+                state.subscriptions;
+              return {
+                ...state,
+                subscriptions,
+              };
+            },
+          },
+        ],
+        RECEIVED_DATA: {
+          to: "connected",
+          reenter: false,
+          onTransition: ({ state, event }) => {
+            // event.data looks something like
+            // this "BBBB:23.4,CCCC:234.1,BBBB:19.7,DDDD:256.1"
+            // format "<symbol>:<price>[,<symbol>:<price>]*"
+            const ticks = event.data.split(",").map((it) => it.split(":"));
+            for (const [symbol, price] of ticks) {
+              state.symbols[symbol]?.send({
+                type: "TICK",
+                price: Number.parseFloat(price),
+                timeValid: 5_000,
+              });
+            }
+          },
+        },
+        DISCONNECT: {
+          to: "disconnected",
+          data: ({ state }) => ({ url: state.url }),
+          onTransition: ({ state }) => closeConnection(state),
+        },
+        CONNECTION_CLOSED: {
+          to: "disconnected",
+          data: ({ state }) => ({
+            url: state.url,
+            errorMessage: "Connection lost",
+          }),
+          onTransition: ({ state }) => closeConnection(state),
+        },
       },
     },
   },
-  on: {
-    ADD_TICKER: [
-      {
-        when: ({ state, event }) => !(event.symbol in state.symbols),
-        data: ({ state, event }) => ({
-          ...state,
-          symbols: {
-            ...state.symbols,
-            [event.symbol]: priceMachine.newInstance().start(),
-          },
-          subscriptions: {
-            ...state.subscriptions,
-            [event.subscriptionId]: event.symbol,
-          },
-        }),
-        onTransition: ({ state, event }) => {
-          if (state.name === "connected") {
-            // subscribe for the new symbol
-            state.socket.send(`subscribe:${event.symbol}`);
-          }
-        },
-      },
-      {
-        data: ({ state, event }) => ({
-          ...state,
-          subscriptions: {
-            ...state.subscriptions,
-            [event.subscriptionId]: event.symbol,
-          },
-        }),
-      },
-    ],
-    REMOVE_TICKER: [
-      {
-        when: ({ state, event }) => {
-          const symbol = state.subscriptions[event.subscriptionId];
-          const symbols = Object.values(state.subscriptions);
-          return (
-            event.subscriptionId in state.subscriptions &&
-            symbols.filter((it) => it === symbol).length === 1
-          );
-        },
-        data: ({ state, event }) => {
-          const { [event.subscriptionId]: symbol, ...subscriptions } =
-            state.subscriptions;
-          const { [symbol]: ticker, ...symbols } = state.symbols;
-          ticker.stop();
-          return {
-            ...state,
-            symbols,
-            subscriptions,
-          };
-        },
-        onTransition: ({ state, event }) => {
-          if (state.name === "connected") {
-            // unsubscribe for the symbol
-            state.socket.send(
-              `unsubscribe:${state.subscriptions[event.subscriptionId]}`,
-            );
-          }
-        },
-      },
-      {
-        when: ({ state, event }) => event.subscriptionId in state.subscriptions,
-        data: ({ state, event }) => {
-          const { [event.subscriptionId]: symbol, ...subscriptions } =
-            state.subscriptions;
-          return {
-            ...state,
-            subscriptions,
-          };
-        },
-      },
-    ],
-    RECEIVED_DATA: {
-      data: ({ state }) => state,
-      onTransition: ({ state, event }) => {
-        // event.data looks something like
-        // this "BBBB:23.4,CCCC:234.1,BBBB:19.7,DDDD:256.1"
-        // format "<symbol>:<price>[,<symbol>:<price>]*"
-        const ticks = event.data.split(",").map((it) => it.split(":"));
-        for (const [symbol, price] of ticks) {
-          state.symbols[symbol]?.send({
-            type: "TICK",
-            price: Number.parseFloat(price),
-            timeValid: 5_000,
-          });
-        }
-      },
-    },
-    CONNECTION_ERROR: {
-      to: "connectionError",
-      data: ({ state, event }) => ({
-        ...state,
-        errorMessage: event.errorMessage,
-      }),
-    },
+  onStop: ({ state }) => {
+    if (state.name === "connected") {
+      closeConnection(state);
+    }
   },
 });

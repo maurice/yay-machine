@@ -25,6 +25,11 @@ export const Stocks: FC = () => {
     Record</* symbol */ string, /* subscriptionId */ string>
   >({});
   const tickers = useContext(TickersContext);
+  // subscriptions end when the connection does
+  const subscriptions =
+    tickers?.state?.name === "connected" ? tickers.state.subscriptions : {};
+  const isSubscribed = (symbol: string) =>
+    subscribed[symbol] !== undefined && subscribed[symbol] in subscriptions;
 
   const onSubscribe = (symbol: string) => {
     const subscriptionId = getSubscriptionId();
@@ -50,7 +55,7 @@ export const Stocks: FC = () => {
           <TickerPrice
             key={symbol}
             symbol={symbol}
-            subscribed={symbol in subscribed}
+            subscribed={isSubscribed(symbol)}
             onSubscribe={onSubscribe}
             onUnsubscribe={onUnsubscribe}
           />

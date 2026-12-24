@@ -44,6 +44,19 @@ export class YmViz<
     this.initial = mdc?.initialState.name;
     const states: string[] = [];
     const transitions: Transition[] = [];
+    // conditional alternatives can share an edge, which the layout draws once
+    const addTransition = (transition: Transition) => {
+      if (
+        !transitions.some(
+          (it) =>
+            it.from === transition.from &&
+            it.to === transition.to &&
+            it.label === transition.label,
+        )
+      ) {
+        transitions.push(transition);
+      }
+    };
     if (mdc) {
       states.push(mdc.initialState.name);
       if (mdc.states) {
@@ -60,7 +73,7 @@ export class YmViz<
                 if (to) {
                   states.push(to);
                 }
-                transitions.push({ from: name, to: to || name, label: event });
+                addTransition({ from: name, to: to || name, label: event });
               }
             }
           }
@@ -73,7 +86,7 @@ export class YmViz<
               if (to) {
                 states.push(to);
               }
-              transitions.push({
+              addTransition({
                 from: name,
                 to: to || name,
                 label: "(immediate)",
@@ -108,13 +121,7 @@ export class YmViz<
               ? state
               : allStatesTransition.to;
           const label = allStatesTransition.label;
-          if (
-            !transitions.some(
-              (it) => it.from === from && it.to === to && it.label === label,
-            )
-          ) {
-            transitions.push({ from: state, to, label });
-          }
+          addTransition({ from, to, label });
         }
       }
 

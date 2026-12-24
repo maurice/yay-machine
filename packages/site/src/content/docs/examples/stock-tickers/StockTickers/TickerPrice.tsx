@@ -11,7 +11,6 @@ import type { PriceState } from "@yay-machine/example-machines";
 import { type FC, useContext } from "react";
 import { notContent } from "../../../../../components/notContent";
 import { colors } from "../../../../../styles/starlight.stylex";
-import { useConnected } from "./connected";
 import { TickersContext } from "./TickersContext";
 import { usePrice } from "./usePrice";
 
@@ -78,7 +77,6 @@ export const TickerPrice: FC<TickerPriceProps> = ({
   onSubscribe,
   onUnsubscribe,
 }) => {
-  const [connected] = useConnected();
   const tickers = useContext(TickersContext);
   const price = usePrice(subscribed ? symbol : "none");
 
@@ -97,7 +95,7 @@ export const TickerPrice: FC<TickerPriceProps> = ({
           type="button"
           data-testid="ticker-subscribe-unsubscribe"
           {...stylex.props(styles.button)}
-          disabled={!connected || !tickers?.send}
+          disabled={tickers?.state?.name !== "connected" || !tickers.send}
           onClick={onClickSubscribeUnsubscribe}
         >
           {!subscribed ? (
