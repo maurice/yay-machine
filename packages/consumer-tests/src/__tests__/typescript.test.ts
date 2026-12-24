@@ -2,7 +2,11 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createConsumer, removeConsumers } from "../consumerProject";
-import { typedSource } from "../consumerSources";
+import {
+  typedCjsHelperSource,
+  typedDualTypesSource,
+  typedSource,
+} from "../consumerSources";
 
 // Concurrent JS-based tsc runs (5.9 and 6.0) take up to ~40s each on CI
 setDefaultTimeout(120_000);
@@ -70,6 +74,21 @@ const cases: readonly ResolutionCase[] = [
   },
 ];
 
+const tsconfig = (
+  compilerOptions: Readonly<Record<string, string>>,
+  files: readonly string[],
+): string =>
+  JSON.stringify({
+    compilerOptions: {
+      strict: true,
+      noEmit: true,
+      skipLibCheck: false,
+      types: [],
+      ...compilerOptions,
+    },
+    files,
+  });
+
 describe.concurrent.each(compilers)("$name", (compiler) => {
   const { bin, legacy, ignoreDeprecations } = compiler;
   for (const testCase of cases.filter((c) => legacy || !c.legacyOnly)) {
@@ -79,18 +98,14 @@ describe.concurrent.each(compilers)("$name", (compiler) => {
     test(name, async () => {
       const consumer = await createConsumer({
         "package.json": JSON.stringify({ private: true, type: packageType }),
-        "tsconfig.json": JSON.stringify({
-          compilerOptions: {
+        "tsconfig.json": tsconfig(
+          {
             module,
             moduleResolution,
-            strict: true,
-            noEmit: true,
-            skipLibCheck: false,
-            types: [],
             ...(legacyOnly && ignoreDeprecations ? { ignoreDeprecations } : {}),
           },
-          files: ["index.ts"],
-        }),
+          ["index.ts"],
+        ),
         "index.ts": typedSource,
       });
 
@@ -100,4 +115,23 @@ describe.concurrent.each(compilers)("$name", (compiler) => {
       expect(result.exitCode).toBe(0);
     });
   }
+
+  // The import and require conditions have separate declaration files, which
+  // must still agree on the `unique symbol` type of the MDC key
+  test("ESM module passes a machine to a CommonJS module", async () => {
+    const consumer = await createConsumer({
+      "package.json": JSON.stringify({ private: true, type: "module" }),
+      "tsconfig.json": tsconfig(
+        { module: "nodenext", moduleResolution: "nodenext" },
+        ["index.ts"],
+      ),
+      "index.ts": typedDualTypesSource,
+      "helper.cts": typedCjsHelperSource,
+    });
+
+    const result = await consumer.run([bin, "-p", "tsconfig.json"]);
+
+    expect(result.output).toBe("");
+    expect(result.exitCode).toBe(0);
+  });
 });
