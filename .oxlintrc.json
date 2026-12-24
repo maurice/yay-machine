@@ -10,7 +10,6 @@
   "options": {
     "typeAware": true
   },
-  "ignorePatterns": ["packages/site/public/mockServiceWorker.js"],
   "rules": {
     "typescript/no-deprecated": "error",
     "typescript/no-unsafe-type-assertion": "off",

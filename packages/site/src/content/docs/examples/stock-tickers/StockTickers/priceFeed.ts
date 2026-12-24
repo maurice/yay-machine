@@ -13,11 +13,11 @@ export const createPriceFeed = (
     const previousPrice = prices[symbol] ?? Math.random() * 250;
     const price = previousPrice + Math.random() * 2 - 1;
     prices[symbol] = price;
-    send(`${symbol}:${price.toFixed(2)}`);
     timers.set(
       symbol,
       setTimeout(() => tickPrice(symbol), Math.random() * 8_000),
     );
+    send(`${symbol}:${price.toFixed(2)}`);
   };
 
   return {

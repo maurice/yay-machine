@@ -27,7 +27,7 @@ export const ConnectionControls: FC = () => {
     <div {...stylex.props(styles.startStop)}>
       <button
         type="button"
-        disabled={connected || tickers?.interceptorError !== undefined}
+        disabled={connected || tickers?.feedError !== undefined}
         onClick={onConnect}
       >
         Connect
@@ -42,10 +42,10 @@ export const ConnectionControls: FC = () => {
       >
         Disconnect
       </button>
-      {tickers?.interceptorError !== undefined && (
+      {tickers?.feedError !== undefined && (
         <p role="alert">
           Unable to load the simulated price feed. Reload to try again.{" "}
-          {tickers.interceptorError}
+          {tickers.feedError}
         </p>
       )}
     </div>
