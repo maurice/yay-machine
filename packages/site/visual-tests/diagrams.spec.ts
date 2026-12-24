@@ -48,7 +48,7 @@ const captureDiagram = async (diagram: Locator, name: string) => {
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     Math.random = () => 0.5;
-    // Dagre must not measure state bounds partway through a wiggle animation.
+    // Keep pop and wiggle animations out of the screenshots.
     // oxlint-disable-next-line typescript/unbound-method -- always invoked via `.call(this, ...)` below
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (keyframes, options) {

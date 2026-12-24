@@ -1,7 +1,7 @@
 import dagre, { type graphlib } from "@dagrejs/dagre";
 import { curveBasis, line } from "d3-shape";
 import type { ReactiveController } from "lit";
-import type { Point, Points } from "./types";
+import type { Direction, Point, Points } from "./types";
 import type { YmChart } from "./YmChart";
 
 const curveDrawer = line<Point>()
@@ -11,10 +11,46 @@ const curveDrawer = line<Point>()
 
 const drawCurve = (p: Points | undefined) => (p && curveDrawer(p)) || "";
 
-const intersectRect = (
-  node: { x: number; y: number; width: number; height: number },
-  point: Point,
+type Box = Point & { readonly width: number; readonly height: number };
+
+const routeThroughLabel = (
+  points: Points,
+  label: Box,
+  direction: Direction,
 ) => {
+  const i = points.findIndex((p) => p.x === label.x && p.y === label.y);
+  if (i <= 0 || i === points.length - 1) {
+    return points;
+  }
+
+  const across = direction === "LR" ? "y" : "x";
+  const along = direction === "LR" ? "x" : "y";
+  const before = points[i - 1];
+  const after = points[i + 1];
+  const a = before[across] - label[across];
+  const b = after[across] - label[across];
+  const size = direction === "LR" ? label.height : label.width;
+
+  // When both neighbours are on the same side, curveBasis cuts the corner.
+  // Its 1:4:1 weighting shifts the curve by (a + b) / 6 at the label.
+  if (a * b <= 0 || Math.abs((a + b) / 6) <= size / 2) {
+    return points;
+  }
+
+  // Symmetric neighbours make the curve pass through the center.
+  const half = (direction === "LR" ? label.width : label.height) / 2;
+  const offset = Math.sign(after[along] - before[along]) * half;
+  const center = points[i];
+  return points.toSpliced(
+    i,
+    1,
+    { ...center, [along]: center[along] - offset },
+    center,
+    { ...center, [along]: center[along] + offset },
+  );
+};
+
+const intersectRect = (node: Box, point: Point) => {
   const dx = point.x - node.x;
   const dy = point.y - node.y;
   const scale = Math.min(
@@ -24,10 +60,26 @@ const intersectRect = (
   return { x: node.x + dx * scale, y: node.y + dy * scale };
 };
 
+const stackedLoopPoints = (node: Box, label: Box): Points => {
+  const side = node.x + node.width / 2;
+  const x = (side + label.x) / 2;
+  const out = { x, y: label.y - label.height / 2 };
+  const back = { x, y: label.y + label.height / 2 };
+  return [
+    intersectRect(node, out),
+    out,
+    { x: label.x, y: label.y - label.height / 3 },
+    { x: label.x, y: label.y },
+    { x: label.x, y: label.y + label.height / 3 },
+    back,
+    intersectRect(node, back),
+  ];
+};
+
 const selfLoopPoints = (
-  node: { x: number; y: number; width: number; height: number },
-  edge: { x: number; y: number },
-  direction: "LR" | "TB" | undefined,
+  node: Box,
+  edge: Point,
+  direction: Direction,
 ): Points => {
   if (direction === "LR") {
     const side = node.y + node.height / 2;
@@ -90,6 +142,55 @@ const selfLoopPoints = (
   ];
 };
 
+const LOOP_ROW_GAP = 16;
+
+const layoutGraph = (g: graphlib.Graph, direction: Direction) => {
+  const groups = [];
+  for (const name of g.nodes()) {
+    const loops = g.outEdges(name, name) ?? [];
+    if (!loops.length) {
+      continue;
+    }
+
+    const labels = loops.map((loop) => g.edge(loop));
+    const stacked =
+      direction === "TB" &&
+      labels.length >= 3 &&
+      labels.every((edge) => edge.label);
+    const rowSpacing = stacked
+      ? Math.max(...labels.map((edge) => edge.height)) + LOOP_ROW_GAP
+      : 0;
+    groups.push({ name, labels, rowSpacing, firstHeight: labels[0].height });
+
+    // Reserve vertical space for the column without changing other ranks'
+    // horizontal placement or the width of the chart.
+    if (stacked) {
+      labels[0].height = rowSpacing * labels.length - LOOP_ROW_GAP;
+    }
+  }
+
+  dagre.layout(g);
+
+  // Dagre 3.1 places self-loop spline points around the label, not the state.
+  for (const { name, labels, rowSpacing, firstHeight } of groups) {
+    const node = g.node(name);
+    if (!rowSpacing) {
+      for (const edge of labels) {
+        edge.points = selfLoopPoints(node, edge, direction);
+      }
+      continue;
+    }
+
+    labels[0].height = firstHeight;
+    const x = labels.reduce((sum, edge) => sum + edge.x, 0) / labels.length;
+    for (const [i, edge] of labels.entries()) {
+      edge.x = x;
+      edge.y = node.y + (i - (labels.length - 1) / 2) * rowSpacing;
+      edge.points = stackedLoopPoints(node, edge);
+    }
+  }
+};
+
 const clipPath = (paths: SVGGElement, points: Points) => {
   const [hit, line] = paths.getElementsByTagName("path");
   line.setAttribute("d", drawCurve(points));
@@ -105,9 +206,19 @@ const clipPath = (paths: SVGGElement, points: Points) => {
 export class LayoutController implements ReactiveController {
   host: YmChart;
   graph: graphlib.Graph | undefined;
-  resizeObserver: ResizeObserver = new ResizeObserver(() =>
-    this.#invalidateLayout(),
-  );
+  readonly #sizes = new WeakMap<Element, Pick<Box, "width" | "height">>();
+  readonly #resizeObserver = new ResizeObserver((entries) => {
+    // Unlike bounding rects, border box sizes exclude the pop and wiggle
+    // transforms that can be in progress when a state changes size.
+    for (const { target, borderBoxSize } of entries) {
+      const [size] = borderBoxSize;
+      this.#sizes.set(target, {
+        width: size.inlineSize,
+        height: size.blockSize,
+      });
+    }
+    this.#layout();
+  });
 
   get width() {
     if (!this.graph || this.graph.graph().width === Number.NEGATIVE_INFINITY) {
@@ -152,13 +263,12 @@ export class LayoutController implements ReactiveController {
     // @ts-expect-error: violates of `exactOptionalPropertyTypes`
     (this as ReactiveController).hostUpdated = undefined;
 
-    // invalidate layout on state element resize
-    const states = this.host.states ?? [];
-    for (const state of states) {
-      this.resizeObserver.observe(state);
+    for (const element of [
+      ...this.host.states,
+      ...(this.host.transitions ?? []),
+    ]) {
+      this.#resizeObserver.observe(element, { box: "border-box" });
     }
-
-    requestAnimationFrame(() => this.#layout());
   };
 
   #layout() {
@@ -180,7 +290,7 @@ export class LayoutController implements ReactiveController {
     });
 
     for (const state of states) {
-      const rect = state.getBoundingClientRect();
+      const rect = this.#sizes.get(state) ?? state.getBoundingClientRect();
       g.setNode(state.name, {
         label: state.name,
         width: rect.width,
@@ -209,7 +319,8 @@ export class LayoutController implements ReactiveController {
     }
 
     for (const transition of transitions) {
-      const rect = transition.getBoundingClientRect();
+      const rect =
+        this.#sizes.get(transition) ?? transition.getBoundingClientRect();
       g.setEdge(
         transition.from,
         transition.to,
@@ -231,7 +342,7 @@ export class LayoutController implements ReactiveController {
       g.setEdge(fromState, "end", { labelpos: "c" }, `${fromState}:end`);
     }
 
-    dagre.layout(g);
+    layoutGraph(g, this.host.direction);
 
     for (const state of states) {
       const node = g.node(state.name);
@@ -245,13 +356,8 @@ export class LayoutController implements ReactiveController {
     for (; i < transitions.length; i++) {
       const transition = transitions[i];
       const edge = g.edge(edges[i]);
-      if (transition.from === transition.to) {
-        // Dagre 3.1 places self-loop spline points around the label, not the state.
-        edge.points = selfLoopPoints(
-          g.node(transition.from),
-          edge,
-          this.host.direction,
-        );
+      if (transition.from !== transition.to && transition.label) {
+        edge.points = routeThroughLabel(edge.points, edge, this.host.direction);
       }
       transition.style.top = `${edge["y"] - edge["height"] / 2}px`;
       transition.style.left = `${edge["x"] - edge["width"] / 2}px`;
@@ -292,10 +398,5 @@ export class LayoutController implements ReactiveController {
     }
 
     this.host.requestUpdate();
-  }
-
-  #invalidateLayout() {
-    // we might be able to surgically update just the graph nodes whose corresponding elements resized here?
-    this.#layout();
   }
 }
