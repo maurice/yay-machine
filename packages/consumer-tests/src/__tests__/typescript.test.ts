@@ -25,17 +25,32 @@ const tscBin = (packageName: string): string => {
   return join(dirname(packageJsonPath), bin.tsc);
 };
 
-const compilers = [
+interface Compiler {
+  readonly name: string;
+  readonly bin: string;
+  /** Runs the `legacyOnly` cases */
+  readonly legacy: boolean;
+  /** Needed by the `legacyOnly` cases, whose options this version deprecated */
+  readonly ignoreDeprecations?: string;
+}
+
+const compilers: readonly Compiler[] = [
   { name: "TypeScript 7", bin: tscBin("typescript"), legacy: false },
+  {
+    name: "TypeScript 6.0",
+    bin: tscBin("typescript-6"),
+    legacy: true,
+    ignoreDeprecations: "6.0",
+  },
   { name: "TypeScript 5.9", bin: tscBin("typescript-5"), legacy: true },
-] as const;
+];
 
 interface ResolutionCase {
   readonly packageType: "module" | "commonjs";
   readonly module: string;
   readonly moduleResolution: string;
   readonly knownIssues?: readonly string[];
-  /** Removed in TypeScript 7 */
+  /** Deprecated in TypeScript 6 and removed in 7 */
   readonly legacyOnly?: boolean;
 }
 
@@ -77,9 +92,11 @@ const cases: readonly ResolutionCase[] = [
   },
 ];
 
-describe.concurrent.each(compilers)("$name", ({ bin, legacy }) => {
+describe.concurrent.each(compilers)("$name", (compiler) => {
+  const { bin, legacy, ignoreDeprecations } = compiler;
   for (const testCase of cases.filter((c) => legacy || !c.legacyOnly)) {
-    const { packageType, module, moduleResolution, knownIssues } = testCase;
+    const { packageType, module, moduleResolution, knownIssues, legacyOnly } =
+      testCase;
     const name = `"type": "${packageType}", module: ${module}, moduleResolution: ${moduleResolution}`;
     const register = knownIssues?.length ? test.failing : test;
 
@@ -96,6 +113,9 @@ describe.concurrent.each(compilers)("$name", ({ bin, legacy }) => {
               noEmit: true,
               skipLibCheck: false,
               types: [],
+              ...(legacyOnly && ignoreDeprecations
+                ? { ignoreDeprecations }
+                : {}),
             },
             files: ["index.ts"],
           }),

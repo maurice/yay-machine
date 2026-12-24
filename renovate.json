@@ -12,9 +12,10 @@
       "groupName": "Playwright"
     },
     {
-      "description": "consumer-tests also type-checks with TypeScript 5.x via the typescript-5 npm alias; don't let it follow the main typescript dependency onto 7.x",
-      "matchDepNames": ["typescript-5"],
-      "allowedVersions": "<6"
+      "description": "consumer-tests also type-checks with older TypeScript majors via npm aliases; keep each alias on its major instead of following the main typescript dependency onto 7.x",
+      "matchDepNames": ["typescript-5", "typescript-6"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     }
   ]
 }
