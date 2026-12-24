@@ -5,5 +5,5 @@
     "newlinesBetween": false
   },
   "sortPackageJson": false,
-  "ignorePatterns": ["build", "coverage"]
+  "ignorePatterns": ["build", "coverage", "CHANGELOG.md"]
 }

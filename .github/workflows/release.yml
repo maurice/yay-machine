@@ -1,10 +1,20 @@
 name: Release
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: report the next version and notes without publishing"
+        type: boolean
+        default: false
 
 jobs:
   Release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # npm trusted publishing exchanges the GitHub OIDC token for a publish token.
+      id-token: write
     env:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
       TURBO_TEAM: ${{ vars.TURBO_TEAM }}
@@ -37,6 +47,14 @@ jobs:
         uses: cycjimmy/semantic-release-action@v8.1.4
         env:
           GH_TOKEN: ${{ secrets.YAY_MACHINE_PAT }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # Skip the husky hooks on the release commit.
+          HUSKY: 0
         with:
           working_directory: packages/yay-machine
+          dry_run: ${{ inputs.dry_run }}
+          # Without a version the action installs semantic-release@latest, and
+          # 26+ needs a newer Node.js than the action's node24 runtime.
+          semantic_version: 25.0.9
+          # The "conventionalCommits" preset in .releaserc.json; 9.x matches
+          # the conventional-changelog packages in semantic-release 25.
+          extra_plugins: conventional-changelog-conventionalcommits@9

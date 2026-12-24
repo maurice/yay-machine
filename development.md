@@ -53,12 +53,20 @@ External contributions are welcome but please raise an issue or start a discussi
 ## Releases
 
 To make a new release, start the manual [**release**](https://github.com/maurice/yay-machine/actions/workflows/release.yml) job in the project's Github Actions.
+Tick **Dry run** to see the next version and its release notes without publishing anything.
 
-This job uses [semantic-release](https://github.com/semantic-release/semantic-release) and
+This job uses [semantic-release](https://github.com/semantic-release/semantic-release), configured in `packages/yay-machine/.releaserc.json`, and
 
-- tags the current version with the next semver according to the last commit message(s)
-- adds a GitHub Release with details of all the new changes
-- builds the package and publishes it to the public NPM registry,
+- works out the next semver from the commit messages since the last release
+- prepends the release notes to `packages/yay-machine/CHANGELOG.md` and pushes a `chore(release)` commit with it to `main`
+- tags that commit and publishes the package to the public NPM registry, with provenance
+- adds a GitHub Release with the same notes, and comments on the pull requests and issues it includes
+
+The job publishes to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers), so no npm token is needed.
+The package's trusted publisher on npmjs.com names this repository, the `release.yml` workflow and the `release` environment.
+GitHub operations use the `YAY_MACHINE_PAT` secret of the `release` environment, which needs write access to contents, issues and pull requests.
+
+The version in `packages/yay-machine/package.json` stays `0.0.0` in git: semantic-release sets the real version only in the published package.
 
 Credit goes to [this article](https://dev.to/sahanonp/how-to-setup-semantic-release-with-github-actions-31f3) for the steps used to set this up.
 
