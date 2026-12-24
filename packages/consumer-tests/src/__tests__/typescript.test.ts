@@ -12,6 +12,11 @@ import {
 setDefaultTimeout(120_000);
 afterAll(removeConsumers);
 
+const typeTestsSource = readFileSync(
+  join(import.meta.dir, "../consumerTypeTests.ts"),
+  "utf8",
+);
+
 const tscBin = (packageName: string): string => {
   const packageJsonPath = Bun.resolveSync(
     `${packageName}/package.json`,
@@ -104,9 +109,10 @@ describe.concurrent.each(compilers)("$name", (compiler) => {
             moduleResolution,
             ...(legacyOnly && ignoreDeprecations ? { ignoreDeprecations } : {}),
           },
-          ["index.ts"],
+          ["index.ts", "typeTests.ts"],
         ),
         "index.ts": typedSource,
+        "typeTests.ts": typeTestsSource,
       });
 
       const result = await consumer.run([bin, "-p", "tsconfig.json"]);
