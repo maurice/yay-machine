@@ -32,6 +32,18 @@ Turbo. It uses TypeScript 7 semantics; the `typescript` dependency is retained f
 `tsc` declaration generation (`build:types`) and editor support. `bun run check`
 remains the combined type, lint, and format check.
 
+## Before committing
+
+The pre-commit hook checks formatting on the staged snapshot, then runs type
+checks, lint, tests, and the build in the working tree. It doesn't auto-fix or
+stage changes. Run `bun run fix` to apply fixes, review them, and stage the
+changes you want to commit.
+
+CI runs `bun run check:format` on every push and pull request. An oxfmt upgrade
+can change formatting even in untouched files. After installing the updated
+lockfile, run `bun run fix:format` and include any formatting changes in the
+upgrade.
+
 ## Contributions
 
 External contributions are welcome but please raise an issue or start a discussion first to ensure the idea aligns with our [philosophy](https://yay-machine.js.org/articles/why-yay-machine/#philosophy) and [goals](https://yay-machine.js.org/articles/why-yay-machine/#goals).

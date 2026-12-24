@@ -18,15 +18,14 @@ export type MachineDefinitionConfig<
   EventType extends MachineEvent,
 > =
   IsStateDataHomogenous<StateType> extends true
-    ?
-        | HomogenousStateMachineDefinitionConfigCopyDataOnTransitionTrue<
-            StateType,
-            EventType
-          >
-        | HomogenousStateMachineDefinitionConfigCopyDataOnTransitionFalse<
-            StateType,
-            EventType
-          >
+    ? | HomogenousStateMachineDefinitionConfigCopyDataOnTransitionTrue<
+          StateType,
+          EventType
+        >
+      | HomogenousStateMachineDefinitionConfigCopyDataOnTransitionFalse<
+          StateType,
+          EventType
+        >
     : HeterogenousStateMachineDefinitionConfig<StateType, EventType, false>;
 
 export interface HeterogenousStateMachineDefinitionConfig<
@@ -348,16 +347,15 @@ export type OtherTransition<
 > &
   (NextState["name"] extends CurrentState["name"]
     ? IsImmediateTransition extends false
-      ?
-          | ReenterTransition<false>
-          | DataTransition<
-              StateType,
-              EventType,
-              CurrentState,
-              CurrentEvent,
-              NextState,
-              CopyDataOnTransition
-            >
+      ? | ReenterTransition<false>
+        | DataTransition<
+            StateType,
+            EventType,
+            CurrentState,
+            CurrentEvent,
+            NextState,
+            CopyDataOnTransition
+          >
       : DataTransition<
           StateType,
           EventType,
