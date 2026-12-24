@@ -52,9 +52,9 @@
         }
       }
     ],
-    "@semantic-release/github",
-    "@semantic-release/npm",
     "@semantic-release/changelog",
-    "@semantic-release/git"
+    "@semantic-release/npm",
+    ["@semantic-release/git", { "assets": ["CHANGELOG.md"] }],
+    "@semantic-release/github"
   ]
 }
