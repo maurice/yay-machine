@@ -9,9 +9,14 @@
   "exports": {
     ".": {
       "@yay-machine/source": "./src/index.ts",
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs",
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/index.cjs"
+      },
       "default": "./dist/index.js"
     }
   },
@@ -25,7 +30,9 @@
     "build": "rimraf dist && bun run build:esm && bun run build:cjs && bun run build:types",
     "build:esm": "bun build src/index.ts --outfile dist/index.js --format esm",
     "build:cjs": "bun build src/index.ts --outfile dist/index.cjs --format cjs",
-    "build:types": "tsc -p tsconfig.build.json",
+    "build:types": "bun run build:types:esm && bun run build:types:cjs",
+    "build:types:esm": "tsc -p tsconfig.build.json",
+    "build:types:cjs": "tsc -p tsconfig.build.json --outDir dist/cjs && echo '{ \"type\": \"commonjs\" }' > dist/cjs/package.json",
     "test:ci": "bun test --coverage --coverage-reporter=lcov --coverage-reporter=text",
     "api-docs": "typedoc --cleanOutputDir --plugin typedoc-github-theme --out api-docs src/index.ts"
   },

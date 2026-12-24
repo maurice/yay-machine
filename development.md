@@ -25,7 +25,7 @@ bun run all                 # fix, check, build, test
 bun run check               # type-check, lint, format check
 bun run test                # run tests once
 bun run test:watch           # run tests in watch-mode
-bun run build               # bundle to dist/*.js, generate .d.ts files
+bun run build               # bundle to dist/*.js, generate .d.ts files for ESM and CommonJS
 ```
 
 `bun run check:types` runs Bun's built-in `bun check` in each workspace via
