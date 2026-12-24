@@ -62,12 +62,12 @@ export const createDeck = (initialFrame = 0) => {
     get headEngaged() {
       return headEngaged;
     },
-    advance() {
+    advance(ticks = 1) {
       if (!speed) {
         return frame;
       }
       const previous = seconds();
-      frame = Math.max(0, Math.min(frameCount, frame + speed));
+      frame = Math.max(0, Math.min(frameCount, frame + speed * ticks));
       const delta = seconds() - previous;
       if (delta !== 0) {
         for (const listener of listeners) {

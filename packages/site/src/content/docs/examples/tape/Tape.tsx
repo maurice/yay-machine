@@ -70,6 +70,10 @@ const Vcr: FC<{ readonly deck: ReturnType<typeof createDeck> }> = ({
   const moving = state.speed !== 0;
   const wide = state.aspectRatio === "16x9";
   const atEnd = frame === frameCount;
+  const status =
+    state.name === "scrubbing"
+      ? `${state.speed > 0 ? "Fast forward" : "Rewind"} at ${Math.abs(state.speed)} times normal speed`
+      : state.name;
 
   useEffect(() => {
     void loadArtwork().then(setArt, () => setFailed(true));
@@ -79,10 +83,15 @@ const Vcr: FC<{ readonly deck: ReturnType<typeof createDeck> }> = ({
     if (!moving) {
       return undefined;
     }
-    const timer = setInterval(
-      () => setFrame(deck.advance()),
-      1000 / framesPerSecond,
-    );
+    const tickMs = 1000 / framesPerSecond;
+    let lastTick = performance.now();
+    const timer = setInterval(() => {
+      const ticks = Math.floor((performance.now() - lastTick) / tickMs);
+      if (ticks > 0) {
+        lastTick += ticks * tickMs;
+        setFrame(deck.advance(ticks));
+      }
+    }, tickMs);
     return () => clearInterval(timer);
   }, [deck, moving]);
 
@@ -124,8 +133,11 @@ const Vcr: FC<{ readonly deck: ReturnType<typeof createDeck> }> = ({
         width={284}
         height={268}
         role="img"
-        aria-label={`Seaside '94: a dog fetching a ball on the beach. ${state.name}, ${state.position} seconds.${atEnd ? " Rewind to watch again." : ""}`}
+        aria-label={`Seaside '94: a dog fetching a ball on the beach. ${status}, ${state.position} seconds.${atEnd ? " Rewind to watch again." : ""}`}
       />
+      <span className="sr-only" role="status">
+        {status}
+      </span>
       {art && (
         <>
           <button

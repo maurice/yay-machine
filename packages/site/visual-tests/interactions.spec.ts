@@ -76,6 +76,29 @@ test("the tape keeps playing with the visualizer hidden and freezes on pause", a
   expect(await frame()).not.toBe(frozen);
 });
 
+test("the tape catches up after delayed callbacks without winding past either end", async ({
+  page,
+}) => {
+  await openPage(page, "/examples/tape/");
+  const tape = page.getByTestId("tape");
+  const picture = tape.locator("canvas");
+  await page.clock.install();
+  await page.clock.pauseAt(new Date());
+
+  await tape.getByRole("button", { name: "Play" }).click();
+  await page.clock.fastForward(2_050);
+  await expect(picture).toHaveAccessibleName(/playing, 2 seconds/);
+  await page.clock.fastForward(950);
+  await expect(picture).toHaveAccessibleName(/playing, 3 seconds/);
+
+  await tape.getByRole("button", { name: "Fast forward" }).click();
+  await page.clock.fastForward(60_000);
+  await expect(picture).toHaveAccessibleName(/stopped, 12 seconds/);
+  await tape.getByRole("button", { name: "Rewind" }).click();
+  await page.clock.fastForward(60_000);
+  await expect(picture).toHaveAccessibleName(/stopped, 0 seconds/);
+});
+
 test("winding the tape changes speed and stops at both ends", async ({
   page,
 }) => {
@@ -84,16 +107,21 @@ test("winding the tape changes speed and stops at both ends", async ({
   const rewind = tape.getByRole("button", { name: "Rewind" });
   const forward = tape.getByRole("button", { name: "Fast forward" });
   const current = tape.locator("ym-state[current]");
+  const toggle = tape.getByRole("checkbox", { name: "Show visualizer" });
+  const status = tape.getByRole("status");
   await expect(rewind).toBeDisabled();
   await page.clock.install();
   await page.clock.pauseAt(new Date());
 
+  await toggle.uncheck();
   await forward.click();
   await forward.click();
   await page.clock.runFor(1_000);
+  await expect(status).toHaveText("Fast forward at 3 times normal speed");
   await expect(tape.locator("canvas")).toHaveAccessibleName(
-    /scrubbing, 3 seconds/,
+    /Fast forward at 3 times normal speed, 3 seconds/,
   );
+  await toggle.check();
   await expect(current).toHaveAttribute("data", /"position":3/);
   for (const speed of [4, 2, -2, -3, -4, -2]) {
     await (speed > 0 ? forward : rewind).click();
@@ -103,6 +131,7 @@ test("winding the tape changes speed and stops at both ends", async ({
       new RegExp(`"speed":${speed},`),
     );
   }
+  await expect(status).toHaveText("Rewind at 2 times normal speed");
   await page.clock.runFor(2_000);
   await expect(current).toHaveAttribute("name", "stopped");
   await expect(current).toHaveAttribute("data", /"position":0/);
