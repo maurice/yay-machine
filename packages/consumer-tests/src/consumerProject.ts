@@ -49,6 +49,7 @@ const assertDistIsCurrent = (): void => {
     ),
     join(libraryDir, "package.json"),
     join(libraryDir, "tsconfig.json"),
+    join(libraryDir, "tsconfig.build.json"),
   ].find((file) => modifiedAt(file) > builtAt);
   if (changed) {
     throw new Error(
