@@ -56,6 +56,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Skip the husky hooks on the release commit.
           HUSKY: 0
+          # `npm version` in a workspace package then reinstalls the whole
+          # monorepo with npm, which can't read Bun's isolated node_modules.
+          npm_config_workspaces_update: false
         with:
           working_directory: packages/yay-machine
           dry_run: ${{ inputs.dry_run }}
