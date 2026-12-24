@@ -1,0 +1,22 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Install dependencies",
+      "type": "shell",
+      "command": "bun install",
+      "inAgents": true,
+      "runOptions": {
+        "runOn": "worktreeCreated"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Start docs dev server",
+      "type": "shell",
+      "command": "bun run site:dev",
+      "inAgents": true,
+      "problemMatcher": []
+    }
+  ]
+}

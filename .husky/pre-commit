@@ -1,1 +1,13 @@
-bun run all
+set -e
+
+# Check the index, including partially staged files, without rewriting local edits.
+staged=$(mktemp -d)
+trap 'rm -rf "$staged"' EXIT
+git checkout-index --all --prefix="$staged/"
+formatter="$PWD/node_modules/.bin/oxfmt"
+(cd "$staged" && "$formatter" --check)
+
+bun run check:types
+bun run check:lint
+bun run test
+bun run build
