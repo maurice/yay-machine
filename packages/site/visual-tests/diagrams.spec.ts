@@ -48,7 +48,7 @@ const captureDiagram = async (diagram: Locator, name: string) => {
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     Math.random = () => 0.5;
-    // Dagre must not measure state bounds partway through a wiggle animation.
+    // Keep pop and wiggle animations out of the screenshots.
     // oxlint-disable-next-line typescript/unbound-method -- always invoked via `.call(this, ...)` below
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (keyframes, options) {
@@ -84,6 +84,63 @@ test("all diagrams in the built documentation", async ({ page }) => {
     "diagram-inventory.json",
   );
   expect(errors, "No client-side errors while rendering diagrams").toEqual([]);
+});
+
+test("stacked self-loops stay in bounds and clear of neighboring loop labels", async ({
+  page,
+}) => {
+  await openPage(page, "/examples/stock-tickers/");
+  const loops = page.locator('ym-transition[from="connected"][to="connected"]');
+  await expect(loops).toHaveCount(3);
+
+  const misplacedLabels = () =>
+    loops.evaluateAll((labels) => {
+      const chart = labels[0].closest("ym-chart")!;
+      const state = chart.querySelector('ym-state[name="connected"]')!;
+      const svg = chart.shadowRoot!.querySelector("svg")!;
+      const transitions = Array.from(chart.querySelectorAll("ym-transition"));
+      const paths = svg.querySelectorAll<SVGPathElement>("path.line");
+      const left = state.getBoundingClientRect().right;
+      const bounds = svg.getBoundingClientRect();
+      // checkIntersection ignores strokes with pointer-events: none.
+      svg.style.pointerEvents = "stroke";
+      return labels
+        .filter((label) => {
+          const rect = label.getBoundingClientRect();
+          if (rect.left < left || rect.right > bounds.right) {
+            return true;
+          }
+          const box = svg.createSVGRect();
+          box.x = rect.left - bounds.left;
+          box.y = rect.top - bounds.top;
+          box.width = rect.width;
+          box.height = rect.height;
+          const crossing = transitions.filter(
+            (other, i) =>
+              labels.includes(other) && svg.checkIntersection(paths[i], box),
+          );
+          return crossing.length !== 1 || crossing[0] !== label;
+        })
+        .map((label) => label.getAttribute("label"));
+    });
+
+  const wide = "UPDATE_TICKER_SUBSCRIPTIONS_AFTER_RECONNECT";
+  for (const names of [
+    [wide, "ADD", "DEL"],
+    ["ADD", "DEL", wide],
+  ]) {
+    await loops.evaluateAll((labels, names) => {
+      labels.forEach((label, i) => label.setAttribute("label", names[i]));
+    }, names);
+    await expect.poll(misplacedLabels).toEqual([]);
+  }
+
+  await loops.evaluateAll((labels) => {
+    for (const label of labels) {
+      label.style.width = "600px";
+    }
+  });
+  await expect.poll(misplacedLabels).toEqual([]);
 });
 
 test("stock ticker dynamically generated price diagram", async ({ page }) => {

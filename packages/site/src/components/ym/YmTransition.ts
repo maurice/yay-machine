@@ -10,6 +10,7 @@ export class YmTransition extends LitElement {
       display: inline-block;
       margin: 0 !important;
       position: absolute;
+      width: max-content;
       z-index: 1;
       transform: perspective(1px) translateZ(0);
       will-change: transform;

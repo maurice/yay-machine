@@ -88,8 +88,9 @@ zone. Random demo values and subscription IDs are fixed in the test browser.
 Tests wait for hydration, fonts and diagram paths; screenshot assertions
 wait for stable rendering and disable animations. The price-machine test pauses
 the clock before subscribing so random price ticks cannot change the image.
-Imperative Web Animations are finished immediately so Dagre never measures
-state bounds distorted by an in-progress wiggle.
+Imperative Web Animations are finished immediately for screenshots. The
+renderer uses untransformed border-box sizes when the chart resizes during
+a state wiggle or event animation.
 Screenshots target the full graph, not the page-width host (which clips wide
 diagrams such as the ATM). Screenshot-only CSS expands the chart background and
 hides the overlapping table of contents and full-screen button without changing
@@ -112,8 +113,16 @@ The initial baselines were captured from commit
 the old rendering so the Dagre 3.1.3 self-loop regression can be investigated.
 The renderer now restores the prior self-loop geometry. The
 `quick-start-diagram-1` and `reference-transitions-diagram-1` screenshots were
-updated to accept other Dagre 3.1.3 layout changes; all remaining screenshots
-continue to use the original baselines.
+updated to accept other Dagre 3.1.3 layout changes.
+
+An interaction test checks that the stock ticker paths cross the centers of
+`CONNECT` and the three self-loop labels before and after connecting. A
+screenshot alone cannot verify the part of each path hidden by the label.
+In top-to-bottom charts, groups of three or more labeled self-loops share a
+vertical column centered on the widest label's original position. This keeps
+the labels beside the state and within the chart even when their widths vary.
+If a loop would bend inside that column, it turns in the gap beside the state
+instead so its path stays clear of neighboring loop labels.
 
 ## Want to learn more?
 

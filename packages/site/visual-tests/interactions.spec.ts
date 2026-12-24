@@ -11,6 +11,42 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test("stock ticker paths stay centered as the connected state expands", async ({
+  page,
+}) => {
+  await openPage(page, "/examples/stock-tickers/");
+  const diagram = page.locator("ym-chart");
+  await expect(diagram.locator("svg")).toBeVisible();
+
+  const centeredLabels = () =>
+    diagram.evaluate((chart) => {
+      const svg = chart.shadowRoot!.querySelector("svg")!;
+      const bounds = svg.getBoundingClientRect();
+      const paths = svg.querySelectorAll<SVGPathElement>("path.line");
+      return Array.from(chart.querySelectorAll("ym-transition"))
+        .filter((label, index) => {
+          const rect = label.getBoundingClientRect();
+          return paths[index].isPointInStroke({
+            x: rect.x + rect.width / 2 - bounds.x,
+            y: rect.y + rect.height / 2 - bounds.y,
+          });
+        })
+        .map((label) => label.label);
+    });
+  const events = expect.arrayContaining([
+    "CONNECT",
+    "ADD_TICKER",
+    "REMOVE_TICKER",
+    "RECEIVED_DATA",
+  ]);
+  await expect.poll(centeredLabels).toEqual(events);
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(
+    diagram.locator('ym-state[name="connected"][current]'),
+  ).toBeVisible();
+  await expect.poll(centeredLabels).toEqual(events);
+});
+
 test("stock subscriptions wait for the simulated price feed to load", async ({
   page,
 }) => {
