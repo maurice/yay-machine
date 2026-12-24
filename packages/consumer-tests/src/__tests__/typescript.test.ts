@@ -4,7 +4,8 @@ import { dirname, join } from "node:path";
 import { createConsumer, removeConsumers } from "../consumerProject";
 import { typedSource } from "../consumerSources";
 
-setDefaultTimeout(60_000);
+// Concurrent JS-based tsc runs (5.9 and 6.0) take up to ~40s each on CI
+setDefaultTimeout(120_000);
 afterAll(removeConsumers);
 
 // Known publishing bugs. Affected cases use `test.failing`, so they start
