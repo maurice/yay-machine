@@ -62,6 +62,11 @@ This job uses [semantic-release](https://github.com/semantic-release/semantic-re
 - tags that commit and publishes the package to the public NPM registry, with provenance
 - adds a GitHub Release with the same notes, and comments on the pull requests and issues it includes
 
+Only commits that are unscoped, or scoped `yay-machine`, count towards a release: a breaking change makes a major release, `feat` a minor one, and `fix`, `perf` or `revert` a patch.
+Commits with any other scope, such as `site`, `bench` or `deps`, don't trigger a release and are left out of the notes, so scope every commit that doesn't change the published package.
+The notes list `feat`, `fix`, `perf`, `revert`, `docs` and `improvement` commits, and breaking changes.
+Check the notes in a dry run first. After a release, edit the GitHub Release and `CHANGELOG.md` if they need it, for example to summarise the documentation site's changes since the last release.
+
 The job publishes to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers), so no npm token is needed.
 The package's trusted publisher on npmjs.com names this repository, the `release.yml` workflow and the `release` environment.
 GitHub operations use the job's `GITHUB_TOKEN`, so no personal access token is needed either.
