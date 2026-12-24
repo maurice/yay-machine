@@ -32,6 +32,8 @@ import { StockTickers } from "./StockTickers";
   <StockTickers client:only="react" />
 </FullScreen>
 
+The demo simulates the `/api/stock-prices` WebSocket in your browser. It generates prices locally without sending any network traffic to that endpoint.
+
 ## Price machine
 
 Models the **realtime price** of a single stock. The machine's state name tells us if the price is `pending`, `live` or `stale`.

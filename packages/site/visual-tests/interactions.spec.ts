@@ -11,23 +11,23 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("stock subscriptions wait for the interceptor to load", async ({
+test("stock subscriptions wait for the simulated price feed to load", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
-  const interceptorBlocked = Promise.withResolvers<void>();
-  let interceptorRequested = false;
-  await page.route(/\/_astro\/WebSocket\.[^/]+\.js$/, async (route) => {
-    interceptorRequested = true;
-    await interceptorBlocked.promise;
+  const feedBlocked = Promise.withResolvers<void>();
+  let feedRequested = false;
+  await page.route(/\/_astro\/priceSocket\.[^/]+\.js$/, async (route) => {
+    feedRequested = true;
+    await feedBlocked.promise;
     await route.continue();
   });
 
   try {
     await openPage(page, "/examples/stock-tickers/");
-    await expect.poll(() => interceptorRequested).toBe(true);
+    await expect.poll(() => feedRequested).toBe(true);
     await page.clock.install();
     await page.clock.pauseAt(new Date());
 
@@ -40,19 +40,19 @@ test("stock subscriptions wait for the interceptor to load", async ({
     const subscribe = stock.locator("button");
     await expect(subscribe).toBeDisabled();
 
-    interceptorBlocked.resolve();
+    feedBlocked.resolve();
     await expect(subscribe).toBeEnabled();
     await subscribe.click();
     await page.clock.runFor(2_500);
     await expect(stock.getByTestId("ticker-value")).not.toHaveText("");
     expect(errors).toEqual([]);
   } finally {
-    interceptorBlocked.resolve();
+    feedBlocked.resolve();
   }
 });
 
 test("stock feed loading failures are shown to the user", async ({ page }) => {
-  await page.route(/\/_astro\/WebSocket\.[^/]+\.js$/, (route) =>
+  await page.route(/\/_astro\/priceSocket\.[^/]+\.js$/, (route) =>
     route.abort("failed"),
   );
   await openPage(page, "/examples/stock-tickers/");
@@ -69,7 +69,9 @@ test("stock subscriptions share prices and clean up independently", async ({
   page,
 }) => {
   const errors: string[] = [];
+  const networkSockets: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("websocket", (socket) => networkSockets.push(socket.url()));
   await openPage(page, "/examples/stock-tickers/");
   await page.clock.install();
   await page.clock.pauseAt(new Date());
@@ -111,6 +113,7 @@ test("stock subscriptions share prices and clean up independently", async ({
   await page.clock.runFor(2_500);
   await expect(first.getByTestId("ticker-value")).not.toHaveText("");
   expect(errors).toEqual([]);
+  expect(networkSockets).toEqual([]);
 });
 
 test("a stock connection can be restarted before its socket opens", async ({
