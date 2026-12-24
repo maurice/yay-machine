@@ -133,10 +133,11 @@ export class YmViz<
     }
     this.current = this.machine?.state.name;
 
-    if (this.machine) {
+    if (this.machine && this.isConnected) {
       if (this.chart) {
         this.chart.data = this.mapData(this.machine.state);
       }
+
       this.#unsubscribe = this.machine.subscribe(({ state, event }) => {
         this.chart?.transition(
           state.name,
@@ -144,6 +145,19 @@ export class YmViz<
           event?.type || "(immediate)",
         );
       });
+    }
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    this.#unsubscribe?.();
+    this.#unsubscribe = undefined;
+  }
+
+  override connectedCallback() {
+    super.connectedCallback();
+    if (this.hasUpdated) {
+      this.#initMachine();
     }
   }
 

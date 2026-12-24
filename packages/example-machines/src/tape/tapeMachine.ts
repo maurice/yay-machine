@@ -1,4 +1,4 @@
-import { defineMachine } from "yay-machine";
+import { defineMachine, type StateTransitionsConfig } from "yay-machine";
 import type { HardwareInterface } from "./HardwareInterface";
 
 /*
@@ -8,6 +8,7 @@ import type { HardwareInterface } from "./HardwareInterface";
 export interface TapeState {
   readonly name: "stopped" | "playing" | "paused" | "scrubbing";
   readonly speed: number;
+  readonly position: number; // seconds relative to where the tape was loaded
   readonly aspectRatio: string;
   readonly hardware: HardwareInterface;
 }
@@ -21,20 +22,43 @@ export type TapeEvent =
       readonly direction: "forward" | "backward";
     }
   | {
+      readonly type: "MOVE";
+      readonly seconds: number;
+    }
+  | {
       readonly type: "SET_ASPECT_RATIO";
       readonly aspectRatio: string; // "12x9" etc
     };
 
+const maxScrubSpeed = 4;
+
+const moving = (
+  to: "playing" | "scrubbing",
+): StateTransitionsConfig<TapeState, TapeEvent, TapeState, false> => ({
+  PAUSE: {
+    to: "paused",
+    data: ({ state }) => ({ ...state, speed: 0 }),
+  },
+  MOVE: {
+    to,
+    data: ({ state, event }) => ({
+      ...state,
+      position: state.position + event.seconds,
+    }),
+  },
+});
+
 export const tapeMachine = defineMachine<TapeState, TapeEvent>({
-  enableCopyDataOnTransition: true,
   initialState: {
     name: "stopped",
     speed: 0,
+    position: 0,
     aspectRatio: "12x9",
     hardware: undefined!,
   },
   onStart: ({ state, send }) => {
     const cleanupFns = [
+      state.hardware.onMove((seconds) => send({ type: "MOVE", seconds })),
       state.hardware.on("end", () => send({ type: "STOP" })),
       state.hardware.on("start", () => send({ type: "STOP" })),
     ];
@@ -47,28 +71,31 @@ export const tapeMachine = defineMachine<TapeState, TapeEvent>({
         hardware.disengageHead();
       },
     },
-    playing: {
-      onEnter: ({ state: { hardware, speed } }) => {
-        hardware.engageHead();
-        hardware.startMotor("forward", speed);
-      },
-      on: {
-        PAUSE: { to: "paused" },
-      },
-      always: {
-        to: "stopped",
-        when: ({ state: { hardware } }) => hardware.getPosition() === 1,
+    paused: {
+      onEnter: ({ state: { hardware } }) => {
+        hardware.stopMotor();
       },
     },
+    playing: {
+      onEnter: ({ state: { hardware, speed }, event }) => {
+        if (event?.type !== "MOVE") {
+          hardware.engageHead();
+          hardware.startMotor("forward", speed);
+        }
+      },
+      on: moving("playing"),
+    },
     scrubbing: {
-      onEnter: ({ state: { hardware, speed } }) => {
-        hardware.startMotor(
-          speed > 1 ? "forward" : "backward",
-          Math.abs(speed),
-        );
+      onEnter: ({ state: { hardware, speed }, event }) => {
+        if (event?.type !== "MOVE") {
+          hardware.startMotor(
+            speed > 1 ? "forward" : "backward",
+            Math.abs(speed),
+          );
+        }
       },
       on: {
-        PAUSE: { to: "paused" },
+        ...moving("scrubbing"),
         SCRUB: [
           {
             to: "scrubbing",
@@ -77,6 +104,7 @@ export const tapeMachine = defineMachine<TapeState, TapeEvent>({
               speed: event.direction === "forward" ? 2 : -2,
             }),
             when: ({ state, event }) =>
+              Math.abs(state.speed) === maxScrubSpeed ||
               state.speed > 0 !== (event.direction === "forward"),
           },
           {
@@ -94,7 +122,7 @@ export const tapeMachine = defineMachine<TapeState, TapeEvent>({
     PLAY: {
       to: "playing",
       data: ({ state }) => ({ ...state, speed: 1 }),
-      when: ({ state }) => state.name !== "playing",
+      when: ({ state }) => state.name !== "playing" && !state.hardware.atEnd(),
     },
     STOP: {
       to: "stopped",
@@ -104,13 +132,13 @@ export const tapeMachine = defineMachine<TapeState, TapeEvent>({
       {
         to: "scrubbing",
         when: ({ state: { hardware }, event }) =>
-          event.direction === "forward" && hardware.getPosition() < 1,
+          event.direction === "forward" && !hardware.atEnd(),
         data: ({ state }) => ({ ...state, speed: 2 }),
       },
       {
         to: "scrubbing",
         when: ({ state: { hardware }, event }) =>
-          event.direction === "backward" && hardware.getPosition() > 0,
+          event.direction === "backward" && !hardware.atStart(),
         data: ({ state }) => ({ ...state, speed: -2 }),
       },
     ],

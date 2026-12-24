@@ -23,11 +23,14 @@ To keep it simple, it will only offer a **cash withdrawal** service, and skip so
 **This interactive demo is powered by the state-machine _we're going to build_.**
 
 import { FullScreen } from "../../../components";
+import Demo from "../../../components/Demo.astro";
 import { ATM } from "./ATM";
 
-<FullScreen client:load>
-  <ATM client:load />
-</FullScreen>
+<Demo>
+  <FullScreen client:load>
+    <ATM client:load />
+  </FullScreen>
+</Demo>
 
 ### Build an outline
 

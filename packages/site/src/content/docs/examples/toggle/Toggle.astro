@@ -54,10 +54,6 @@ import StateChart from "../../../../components/StateChart/StateChart.astro";
     padding: 1em 0;
     border-bottom: 1px dashed #bbb;
   }
-
-  .toggle-wrapper.hidden {
-    visibility: hidden;
-  }
 </style>
 
 <script>
@@ -100,11 +96,11 @@ import StateChart from "../../../../components/StateChart/StateChart.astro";
   const wrapperEl = document.querySelector(
     ".toggle-wrapper",
   )! as HTMLDivElement;
-  wrapperEl.classList.remove("hidden");
+  wrapperEl.removeAttribute("data-demo-loading");
   setTimeout(() => wrapperEl.style.setProperty("--transition", "0.3s"), 500);
 </script>
 
-<div class="toggle-wrapper hidden">
+<div class="toggle-wrapper" data-demo-loading>
   <input type="checkbox" id="toggle" />
   <label for="toggle">Toggle</label>
 </div>

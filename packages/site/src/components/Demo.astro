@@ -1,0 +1,35 @@
+<div class="demo">
+  <div class="placeholder" role="status">
+    Loading, please wait...
+  </div>
+  <div class="demo-content">
+    <slot />
+  </div>
+</div>
+
+<style>
+  .placeholder {
+    display: none;
+  }
+
+  /* Keep the demo in layout while Astro hydrates or its own assets load. */
+  .demo:has(:global(astro-island[ssr]), :global([data-demo-loading])) {
+    position: relative;
+    min-height: 5rem;
+
+    .demo-content {
+      visibility: hidden;
+    }
+
+    .placeholder {
+      position: absolute;
+      inset: 0 0 auto;
+      min-height: 5rem;
+      display: grid;
+      place-items: center;
+      font-family: var(--sl-font-system-mono);
+      font-weight: bold;
+      color: var(--sl-color-gray-2);
+    }
+  }
+</style>
