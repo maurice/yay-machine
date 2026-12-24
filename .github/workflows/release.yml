@@ -50,7 +50,10 @@ jobs:
       - name: Semantic Release
         uses: cycjimmy/semantic-release-action@v8.1.4
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Not GH_TOKEN: semantic-release only adds the "x-access-token"
+          # username that the job token needs for git pushes when it's in
+          # GITHUB_TOKEN.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Skip the husky hooks on the release commit.
           HUSKY: 0
         with:
