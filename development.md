@@ -8,14 +8,15 @@ Install [Bun](https://bun.com/docs/installation) and use the version pinned in
 `package.json#packageManager`. CI reads the Bun version from the same file.
 Commit `bun.lock` when changing dependencies. CI uses `bun install --frozen-lockfile`.
 
-Node/npm are only required by the semantic-release publishing workflow, not for
-local development.
+Node.js and npm are needed for the consumer tests (`packages/consumer-tests`),
+which pack the library with npm and run it under Node, and for the
+semantic-release publishing workflow. Use the Node version in `.node-version`.
 
 ## Initial setup
 
 ```sh
 bun install                 # install dependencies
-bun run all                 # fix, check, test, build
+bun run all                 # fix, check, build, test
 ```
 
 ## Other scripts
@@ -35,7 +36,8 @@ remains the combined type, lint, and format check.
 ## Before committing
 
 The pre-commit hook checks formatting on the staged snapshot, then runs type
-checks, lint, tests, and the build in the working tree. It doesn't auto-fix or
+checks, lint, the build, and tests in the working tree. The build comes first
+because the consumer tests pack the built library. It doesn't auto-fix or
 stage changes. Run `bun run fix` to apply fixes, review them, and stage the
 changes you want to commit.
 

@@ -10,7 +10,7 @@
   ],
   "scripts": {
     "prepare": "husky",
-    "all": "bun run fix && bun run check && bun run test && bun run build",
+    "all": "bun run fix && bun run check && bun run build && bun run test",
     "check": "bun run check:types && bun run check:lint && bun run check:format",
     "check:types": "turbo check:types",
     "check:lint": "bunx oxlint",
