@@ -20,8 +20,19 @@ jobs:
         with:
           fail: false
 
-      - name: Create Issue From File
+      - name: Wait before retrying
         if: steps.lychee.outputs.exit_code != 0
+        run: sleep 15m
+
+      - name: Retry Link Checker
+        id: lychee-retry
+        if: steps.lychee.outputs.exit_code != 0
+        uses: lycheeverse/lychee-action@v2
+        with:
+          fail: false
+
+      - name: Create Issue From File
+        if: steps.lychee.outputs.exit_code != 0 && steps.lychee-retry.outputs.exit_code != 0
         uses: peter-evans/create-issue-from-file@v6
         with:
           title: "Link Checker Report: Repository"
@@ -43,8 +54,20 @@ jobs:
           args: --verbose --no-progress https://yay-machine.js.org/
           fail: false
 
-      - name: Create Issue From File
+      - name: Wait before retrying
         if: steps.lychee.outputs.exit_code != 0
+        run: sleep 15m
+
+      - name: Retry Link Checker
+        id: lychee-retry
+        if: steps.lychee.outputs.exit_code != 0
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --verbose --no-progress https://yay-machine.js.org/
+          fail: false
+
+      - name: Create Issue From File
+        if: steps.lychee.outputs.exit_code != 0 && steps.lychee-retry.outputs.exit_code != 0
         uses: peter-evans/create-issue-from-file@v6
         with:
           title: "Link Checker Report: Pages Site"
