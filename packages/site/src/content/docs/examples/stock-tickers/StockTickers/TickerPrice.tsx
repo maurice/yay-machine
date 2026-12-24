@@ -45,20 +45,20 @@ const getStateIcon = (state: PriceState | undefined) => {
     case "live":
       switch (state.change) {
         case "up":
-          return <ArrowFatUpIcon size="18" weight="fill" fill="green" />;
+          return <ArrowFatUpIcon size="18" weight="fill" color="green" />;
 
         case "down":
-          return <ArrowFatDownIcon size="18" weight="fill" fill="darkred" />;
+          return <ArrowFatDownIcon size="18" weight="fill" color="darkred" />;
 
         default:
           return null;
       }
 
     case "stale":
-      return <ProhibitIcon size="18" fill="#666" />;
+      return <ProhibitIcon size="18" color="#666" />;
 
     case "pending":
-      return <HourglassHighIcon size="18" fill="#666" />;
+      return <HourglassHighIcon size="18" color="#666" />;
 
     default:
       return null;
