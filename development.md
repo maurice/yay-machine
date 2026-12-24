@@ -73,6 +73,10 @@ GitHub operations use the job's `GITHUB_TOKEN`, so no personal access token is n
 
 The version in `packages/yay-machine/package.json` stays `0.0.0` in git: semantic-release sets the real version only in the published package.
 
+semantic-release and every plugin named in `.releaserc.json` are devDependencies of `packages/yay-machine`, so `bun.lock` pins them.
+Keep that list complete, including the plugins semantic-release ships with: it loads plugins from the package's own `node_modules`, and Bun's isolated install doesn't hoist semantic-release's dependencies there.
+The workflow runs `node_modules/.bin/semantic-release` on the Node.js version it installs (semantic-release 26 needs 26.13 or newer), not through `bun run` or npx.
+
 Credit goes to [this article](https://dev.to/sahanonp/how-to-setup-semantic-release-with-github-actions-31f3) for the steps used to set this up.
 
 ## Documentation site (pages)

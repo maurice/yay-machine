@@ -57,7 +57,14 @@
   },
   "homepage": "https://github.com/maurice/yay-machine#readme",
   "devDependencies": {
+    "@semantic-release/changelog": "^7.0.0",
+    "@semantic-release/commit-analyzer": "^14.0.0",
+    "@semantic-release/git": "^11.0.1",
+    "@semantic-release/github": "^13.0.2",
+    "@semantic-release/npm": "^14.0.1",
+    "@semantic-release/release-notes-generator": "^15.0.1",
     "rimraf": "^6.1.4",
+    "semantic-release": "^26.0.3",
     "typedoc": "^0.28.20",
     "typedoc-github-theme": "^0.4.0"
   }
