@@ -53,6 +53,15 @@ export { yayMachine };
 const typeFormat =
   ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.InTypeAlias;
 
+// TypeScript has no public API for whether a symbol is read-only. A mapped
+// type's modifiers aren't on its properties' declarations: they're in its
+// type alias line instead
+const isReadonly = (property: ts.Symbol): boolean =>
+  property.declarations?.some(
+    (declaration) =>
+      ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Readonly,
+  ) ?? false;
+
 /** A line per export, and per property of an exported type, with its type */
 const describeExport = (
   checker: ts.TypeChecker,
@@ -75,7 +84,10 @@ const describeExport = (
     for (const property of checker.getPropertiesOfType(type)) {
       // not property.name, which for a `unique symbol` key has a per-program id
       const key = checker.symbolToString(property);
-      lines.push(`  ${key}: ${print(checker.getTypeOfSymbol(property))}`);
+      const prefix = isReadonly(property) ? "readonly " : "";
+      const optional = property.flags & ts.SymbolFlags.Optional ? "?" : "";
+      const propertyType = print(checker.getTypeOfSymbol(property));
+      lines.push(`  ${prefix}${key}${optional}: ${propertyType}`);
     }
   }
   return lines;
