@@ -62,7 +62,11 @@ const isReadonly = (property: ts.Symbol): boolean =>
       ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Readonly,
   ) ?? false;
 
-/** A line per export, and per property of an exported type, with its type */
+/**
+ * A line per export and per property of an exported type, with its type, then
+ * the export's declarations, which show what the types don't, such as type
+ * parameter constraints and defaults
+ */
 const describeExport = (
   checker: ts.TypeChecker,
   exported: ts.Symbol,
@@ -88,6 +92,11 @@ const describeExport = (
       const optional = property.flags & ts.SymbolFlags.Optional ? "?" : "";
       const propertyType = print(checker.getTypeOfSymbol(property));
       lines.push(`  ${prefix}${key}${optional}: ${propertyType}`);
+    }
+  }
+  for (const declaration of symbol.declarations ?? []) {
+    for (const line of declaration.getText().split("\n")) {
+      lines.push(`| ${line.trim()}`);
     }
   }
   return lines;
