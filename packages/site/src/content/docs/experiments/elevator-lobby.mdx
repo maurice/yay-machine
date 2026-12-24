@@ -1,6 +1,6 @@
 ---
 title: Elevator lobby
-description: A first look at one hand-drawn floor of the elevator demo
+description: Ride between floors of the hand-drawn hotel
 draft: true
 ---
 
@@ -8,8 +8,8 @@ import { ElevatorLobby } from "./ElevatorLobby/ElevatorLobby";
 
 The lift starts at floor 2. Use **Up one floor** or **Down one floor** to ride
 between neighbouring floors. The existing elevator state machine controls the
-trip and landing-door cycle while the building scrolls past a centered cab.
-Every floor has its own doors; they stay closed while the lift is travelling.
+trip and landing-door cycle. The camera follows the lift, but the cab stays
+hidden behind the closed landing doors until they slide open at your stop.
 
 The view shows one full lobby and partial floors above and below. The wall
 position indicators are still static art samples showing floor 12, going down;

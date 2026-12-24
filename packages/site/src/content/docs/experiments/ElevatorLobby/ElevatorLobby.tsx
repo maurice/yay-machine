@@ -28,9 +28,6 @@ const FLOOR_HEIGHT = (LOBBY_HEIGHT / SCENE_HEIGHT) * 100;
 const CENTER_FLOOR_TOP =
   ((SCENE_HEIGHT - LOBBY_HEIGHT) / 2 / SCENE_HEIGHT) * 100;
 const MIN_FLOOR = 1;
-const SHAFT_LEFT = (259 / LOBBY_WIDTH) * 100;
-const SHAFT_RIGHT = ((259 + 102) / LOBBY_WIDTH) * 100;
-const SHAFT_OPENING = `polygon(0 0, ${SHAFT_LEFT}% 0, ${SHAFT_LEFT}% 100%, ${SHAFT_RIGHT}% 100%, ${SHAFT_RIGHT}% 0, 100% 0, 100% 100%, 0 100%)`;
 
 // Wall controls, in lobby.png pixels. They come from the Aseprite mock-up,
 // where the lift sat 58px further left, so they move right by the same amount.
@@ -115,19 +112,6 @@ const styles = stylex.create({
   building: {
     position: "absolute",
     inset: 0,
-    zIndex: 0,
-    transition: floorTransition,
-  },
-  lobbyFacade: {
-    position: "absolute",
-    inset: 0,
-    zIndex: 3,
-    transition: floorTransition,
-  },
-  floorOverlays: {
-    position: "absolute",
-    inset: 0,
-    zIndex: 4,
     transition: floorTransition,
   },
   cameraOffset: (offset: number) => ({
@@ -152,9 +136,6 @@ const styles = stylex.create({
   floorColour: (colour: string) => ({
     backgroundColor: colour,
   }),
-  shaftCut: {
-    clipPath: SHAFT_OPENING,
-  },
   lobby: {
     position: "absolute",
     inset: 0,
@@ -165,17 +146,10 @@ const styles = stylex.create({
   cab: {
     position: "absolute",
     left: `${(259 / LOBBY_WIDTH) * 100}%`,
-    top: `${CENTER_FLOOR_TOP + (83 / LOBBY_HEIGHT) * FLOOR_HEIGHT}%`,
+    top: `${(83 / LOBBY_HEIGHT) * 100}%`,
     width: `${(102 / LOBBY_WIDTH) * 100}%`,
-    height: `${(98 / SCENE_HEIGHT) * 100}%`,
+    height: `${(98 / LOBBY_HEIGHT) * 100}%`,
     imageRendering: "pixelated",
-    zIndex: 1,
-  },
-  landingDoors: {
-    position: "absolute",
-    inset: 0,
-    zIndex: 2,
-    transition: floorTransition,
   },
   leftDoor: {
     position: "absolute",
@@ -286,6 +260,7 @@ export const ElevatorLobby: FC<ElevatorLobbyProps> = ({ floor = 2 }) => {
   const cameraOffset = cameraFloor - floor;
   const doorsOpen =
     machineState.name === "doorsOpening" || machineState.name === "doorsOpen";
+  const showCab = doorsOpen || machineState.name === "doorsClosing";
   const canTravel = machineState.name === "doorsClosed";
   const canGoUp = canTravel && machineState.currentFloor < MAX_FLOOR;
   const canGoDown = canTravel && machineState.currentFloor > MIN_FLOOR;
@@ -298,6 +273,10 @@ export const ElevatorLobby: FC<ElevatorLobbyProps> = ({ floor = 2 }) => {
           data-testid="elevator-building"
         >
           {FLOOR_NUMBERS.map((floorNumber) => {
+            const floorColour =
+              FLOOR_COLOURS[floorNumber - 1] ?? FLOOR_COLOURS[0];
+            const current = floorNumber === machineState.currentFloor;
+
             return (
               <div
                 {...stylex.props(
@@ -307,143 +286,76 @@ export const ElevatorLobby: FC<ElevatorLobbyProps> = ({ floor = 2 }) => {
                 key={floorNumber}
                 data-floor={floorNumber}
               >
+                {current && showCab && (
+                  <img {...stylex.props(styles.cab)} src={cabUrl} alt="" />
+                )}
                 <div
                   {...stylex.props(
                     styles.carpet,
-                    styles.floorColour(
-                      FLOOR_COLOURS[floorNumber - 1] ?? FLOOR_COLOURS[0],
-                    ),
-                    isMoving && styles.shaftCut,
+                    styles.floorColour(floorColour),
                   )}
                 />
                 <img
-                  {...stylex.props(styles.lobby, isMoving && styles.shaftCut)}
-                  src={lobbyUrl}
+                  {...stylex.props(
+                    styles.leftDoor,
+                    current && doorsOpen && styles.leftOpen,
+                  )}
+                  src={doorUrl}
+                  data-door="left"
                   alt=""
                 />
-              </div>
-            );
-          })}
-        </div>
-        <img {...stylex.props(styles.cab)} src={cabUrl} alt="" />
-        <div
-          {...stylex.props(
-            styles.landingDoors,
-            styles.cameraOffset(cameraOffset),
-          )}
-        >
-          {FLOOR_NUMBERS.map((floorNumber) => (
-            <div
-              {...stylex.props(
-                styles.floor,
-                styles.floorPosition(floorNumber - floor),
-              )}
-              key={floorNumber}
-              data-floor-doors={floorNumber}
-            >
-              <img
-                {...stylex.props(
-                  styles.leftDoor,
-                  floorNumber === machineState.currentFloor &&
-                    doorsOpen &&
-                    styles.leftOpen,
-                )}
-                src={doorUrl}
-                data-door="left"
-                alt=""
-              />
-              <img
-                {...stylex.props(
-                  styles.rightDoor,
-                  floorNumber === machineState.currentFloor &&
-                    doorsOpen &&
-                    styles.rightOpen,
-                )}
-                src={doorUrl}
-                data-door="right"
-                alt=""
-              />
-            </div>
-          ))}
-        </div>
-        <div
-          {...stylex.props(
-            styles.lobbyFacade,
-            styles.cameraOffset(cameraOffset),
-          )}
-        >
-          {FLOOR_NUMBERS.map((floorNumber) => (
-            <div
-              {...stylex.props(
-                styles.floor,
-                styles.floorPosition(floorNumber - floor),
-              )}
-              key={floorNumber}
-            >
-              <img
-                {...stylex.props(styles.lobby, isMoving && styles.shaftCut)}
-                src={lobbyUrl}
-                alt=""
-              />
-            </div>
-          ))}
-        </div>
-        <div
-          {...stylex.props(
-            styles.floorOverlays,
-            styles.cameraOffset(cameraOffset),
-          )}
-        >
-          {FLOOR_NUMBERS.map((floorNumber) => {
-            const floorColour =
-              FLOOR_COLOURS[floorNumber - 1] ?? FLOOR_COLOURS[0];
-
-            return (
-              <svg
-                {...stylex.props(
-                  styles.floor,
-                  styles.floorPosition(floorNumber - floor),
-                  styles.overlay,
-                )}
-                key={floorNumber}
-                viewBox={`0 0 ${LOBBY_WIDTH} ${LOBBY_HEIGHT}`}
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <text
-                  x={20}
-                  y={143}
-                  fill={floorColour}
-                  fontFamily="Arial, sans-serif"
-                  fontSize={102}
+                <img
+                  {...stylex.props(
+                    styles.rightDoor,
+                    current && doorsOpen && styles.rightOpen,
+                  )}
+                  src={doorUrl}
+                  data-door="right"
+                  alt=""
+                />
+                {/* The transparent doorway reveals the cab as the doors slide behind the wall. */}
+                <img {...stylex.props(styles.lobby)} src={lobbyUrl} alt="" />
+                <svg
+                  {...stylex.props(styles.overlay)}
+                  viewBox={`0 0 ${LOBBY_WIDTH} ${LOBBY_HEIGHT}`}
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
                 >
-                  {floorNumber}
-                </text>
-                <image
-                  href={positionIndicatorUrl}
-                  x={POSITION_INDICATOR.x}
-                  y={POSITION_INDICATOR.y}
-                  width={POSITION_INDICATOR.width}
-                  height={POSITION_INDICATOR.height}
-                />
-                <image
-                  href={callButtonUrl}
-                  x={CALL_BUTTON.x}
-                  y={CALL_BUTTON.y}
-                  width={CALL_BUTTON.width}
-                  height={CALL_BUTTON.height}
-                />
-                {floorNumber === machineState.currentFloor && (
+                  <text
+                    x={20}
+                    y={143}
+                    fill={floorColour}
+                    fontFamily="Arial, sans-serif"
+                    fontSize={102}
+                  >
+                    {floorNumber}
+                  </text>
                   <image
-                    href={callButtonLitUrl}
+                    href={positionIndicatorUrl}
+                    x={POSITION_INDICATOR.x}
+                    y={POSITION_INDICATOR.y}
+                    width={POSITION_INDICATOR.width}
+                    height={POSITION_INDICATOR.height}
+                  />
+                  <image
+                    href={callButtonUrl}
                     x={CALL_BUTTON.x}
                     y={CALL_BUTTON.y}
                     width={CALL_BUTTON.width}
                     height={CALL_BUTTON.height}
-                    visibility={callButtonLit ? "visible" : "hidden"}
                   />
-                )}
-              </svg>
+                  {current && (
+                    <image
+                      href={callButtonLitUrl}
+                      x={CALL_BUTTON.x}
+                      y={CALL_BUTTON.y}
+                      width={CALL_BUTTON.width}
+                      height={CALL_BUTTON.height}
+                      visibility={callButtonLit ? "visible" : "hidden"}
+                    />
+                  )}
+                </svg>
+              </div>
             );
           })}
         </div>
