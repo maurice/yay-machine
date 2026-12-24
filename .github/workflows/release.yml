@@ -30,12 +30,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # semantic-release runs on Node.js (26.13+) and publishes with npm.
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
           node-version: "26.15.1"
 
-      # semantic-release and its npm publishing plugin still require Node/npm.
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -47,8 +47,11 @@ jobs:
       - name: Build
         run: bun run build
 
+      # semantic-release and its plugins are devDependencies of the package, so
+      # bun.lock pins them. The bin runs on Node.js, unlike under `bun run`, and
+      # unlike npx it can't download a different version if it's missing.
       - name: Semantic Release
-        uses: cycjimmy/semantic-release-action@v8.1.4
+        working-directory: packages/yay-machine
         env:
           # Not GH_TOKEN: semantic-release only adds the "x-access-token"
           # username that the job token needs for git pushes when it's in
@@ -59,12 +62,10 @@ jobs:
           # `npm version` in a workspace package then reinstalls the whole
           # monorepo with npm, which can't read Bun's isolated node_modules.
           npm_config_workspaces_update: false
-        with:
-          working_directory: packages/yay-machine
-          dry_run: ${{ inputs.dry_run }}
-          # Without a version the action installs semantic-release@latest, and
-          # 26+ needs a newer Node.js than the action's node24 runtime.
-          semantic_version: 25.0.9
-          # The "conventionalCommits" preset in .releaserc.json; 9.x matches
-          # the conventional-changelog packages in semantic-release 25.
-          extra_plugins: conventional-changelog-conventionalcommits@9
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = true ]; then
+            node_modules/.bin/semantic-release --dry-run
+          else
+            node_modules/.bin/semantic-release
+          fi
