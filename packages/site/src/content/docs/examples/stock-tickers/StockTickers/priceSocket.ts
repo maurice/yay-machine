@@ -16,6 +16,10 @@ class PriceSocket extends EventTarget {
     }, 0);
   }
 
+  get readyState() {
+    return this.#state;
+  }
+
   send(message: string) {
     if (this.#state === WebSocket.CONNECTING) {
       throw new DOMException(

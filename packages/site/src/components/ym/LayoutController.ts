@@ -90,12 +90,16 @@ const selfLoopPoints = (
   ];
 };
 
+// the arrow marker extends 6px past the end of its line, and its tip should
+// stop short of the 3px focus ring around the current state
+const ARROW_GAP = 6 + 3;
+
 const clipPath = (paths: SVGGElement, points: Points) => {
   const [hit, line] = paths.getElementsByTagName("path");
   line.setAttribute("d", drawCurve(points));
 
   const length = line.getTotalLength();
-  const end = line.getPointAtLength(length - 5);
+  const end = line.getPointAtLength(length - ARROW_GAP);
   const newPoints = [...points.slice(0, -1), end];
   const clippedCurve = drawCurve(newPoints);
   line.setAttribute("d", clippedCurve);
