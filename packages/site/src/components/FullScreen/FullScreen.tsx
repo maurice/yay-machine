@@ -5,10 +5,9 @@ import {
   type ReactNode,
   startTransition,
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
 import { colors } from "../../styles/starlight.stylex";
 import { notContent } from "../notContent";
 import { Tooltip } from "../Tooltip";
@@ -23,6 +22,10 @@ const styles = stylex.create({
     marginTop: "1rem",
   },
   fullScreen: {
+    position: "fixed",
+    inset: 0,
+    visibility: "visible",
+    overflow: "auto",
     marginBottom: "1rem",
     marginInline: "1rem",
   },
@@ -57,7 +60,7 @@ export const FullScreen: FC<FullScreenProps> = ({ children }) => {
     }
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!fullScreen) {
       return undefined;
     }
@@ -80,7 +83,7 @@ export const FullScreen: FC<FullScreenProps> = ({ children }) => {
     });
   }, []);
 
-  const content = (
+  return (
     <div
       {...notContent(styles.wrapper, fullScreen && styles.fullScreen)}
       data-testid="full-screen"
@@ -107,6 +110,4 @@ export const FullScreen: FC<FullScreenProps> = ({ children }) => {
       </Tooltip>
     </div>
   );
-
-  return fullScreen ? createPortal(content, document.body) : content;
 };
