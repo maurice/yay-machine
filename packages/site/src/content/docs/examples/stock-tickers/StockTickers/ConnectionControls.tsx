@@ -14,7 +14,10 @@ export const ConnectionControls: FC = () => {
   const { state, send, feedError } = useContext(TickersContext) ?? {};
 
   return (
-    <div {...stylex.props(styles.startStop)}>
+    <div
+      {...stylex.props(styles.startStop)}
+      data-demo-loading={(!send && !feedError) || undefined}
+    >
       <button
         type="button"
         disabled={!send || state?.name !== "disconnected"}

@@ -22,12 +22,12 @@ To keep it simple, it will only offer a **cash withdrawal** service, and skip so
 
 **This interactive demo is powered by the state-machine _we're going to build_.**
 
-import { FullScreen } from "../../../components";
+import Demo from "../../../components/Demo.astro";
 import { ATM } from "./ATM";
 
-<FullScreen client:load>
+<Demo fullScreen>
   <ATM client:load />
-</FullScreen>
+</Demo>
 
 ### Build an outline
 
@@ -66,6 +66,7 @@ Drawing the state-chart on paper or a whiteboard might help to see what looks co
   This state machine diagram is interactive - try hovering and clicking around.
 </Aside>
 
+import { FullScreen } from "../../../components";
 import StateChart from "../../../components/StateChart/StateChart.astro";
 
 <FullScreen client:load>

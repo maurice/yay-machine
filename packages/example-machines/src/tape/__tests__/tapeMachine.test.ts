@@ -11,7 +11,9 @@ const mockHardware = () => {
     disengageHead: mock(),
     startMotor: mock(),
     stopMotor: mock(),
-    getPosition: mock(() => position),
+    atStart: () => position === 0,
+    atEnd: () => position === 1,
+    onMove: mock((_callback: (seconds: number) => void) => mock()),
     on: mock((..._params: Parameters<HardwareInterface["on"]>) => mock()),
   } satisfies HardwareInterface;
 
@@ -34,6 +36,7 @@ const setup = () => {
       initialState: {
         name: "stopped",
         speed: 0,
+        position: 0,
         aspectRatio: "12x9",
         hardware,
       },
@@ -58,25 +61,60 @@ test("play, pause, play, stop", () => {
   expect(hardware.startMotor).toHaveBeenCalledTimes(1);
 
   tape.send({ type: "PAUSE" });
-  expect(tape.state).toMatchObject({ name: "paused", speed: 1 });
-  expect(hardware.stopMotor).toHaveBeenCalledTimes(1); // still
+  expect(tape.state).toMatchObject({ name: "paused", speed: 0 });
+  expect(hardware.stopMotor).toHaveBeenCalledTimes(2);
   expect(hardware.disengageHead).toHaveBeenCalledTimes(1); // still
   expect(hardware.engageHead).toHaveBeenCalledTimes(1); // still
   expect(hardware.startMotor).toHaveBeenCalledTimes(1); // still
 
   tape.send({ type: "PLAY" });
   expect(tape.state).toMatchObject({ name: "playing", speed: 1 });
-  expect(hardware.stopMotor).toHaveBeenCalledTimes(1); // still
+  expect(hardware.stopMotor).toHaveBeenCalledTimes(2); // still
   expect(hardware.disengageHead).toHaveBeenCalledTimes(1); // still
   expect(hardware.engageHead).toHaveBeenCalledTimes(2);
   expect(hardware.startMotor).toHaveBeenCalledTimes(2);
 
   tape.send({ type: "STOP" });
   expect(tape.state).toMatchObject({ name: "stopped", speed: 0 });
-  expect(hardware.stopMotor).toHaveBeenCalledTimes(2);
+  expect(hardware.stopMotor).toHaveBeenCalledTimes(3);
   expect(hardware.disengageHead).toHaveBeenCalledTimes(2);
   expect(hardware.engageHead).toHaveBeenCalledTimes(2); // still
   expect(hardware.startMotor).toHaveBeenCalledTimes(2); // still
+});
+
+test("hardware movement updates the counter without restarting the motor", () => {
+  const { tape, hardware, setPosition } = setup();
+  setPosition(0.5);
+  const [move] = hardware.onMove.mock.calls[0];
+  tape.send({ type: "SCRUB", direction: "backward" });
+  move(-3);
+  expect(tape.state.position).toBe(-3);
+  expect(hardware.startMotor).toHaveBeenCalledTimes(1);
+  tape.send({ type: "PAUSE" });
+  expect(tape.state).toMatchObject({ name: "paused", speed: 0, position: -3 });
+  expect(hardware.stopMotor).toHaveBeenCalledTimes(2);
+  move(-1);
+  expect(tape.state.position).toBe(-3);
+  tape.send({ type: "PLAY" });
+  move(1);
+  expect(tape.state).toMatchObject({ speed: 1, position: -2 });
+  expect(hardware.startMotor).toHaveBeenCalledTimes(2);
+  expect(hardware.engageHead).toHaveBeenCalledTimes(1);
+  tape.send({ type: "STOP" });
+  expect(tape.state.position).toBe(-2);
+});
+
+test("winding cycles through 2x, 3x and 4x in either direction", () => {
+  const { tape, hardware, setPosition } = setup();
+  setPosition(0.5);
+  for (const direction of ["forward", "backward"] as const) {
+    const sign = direction === "forward" ? 1 : -1;
+    for (const speed of [2, 3, 4, 2, 3]) {
+      tape.send({ type: "SCRUB", direction });
+      expect(tape.state.speed).toBe(sign * speed);
+      expect(hardware.startMotor).toHaveBeenLastCalledWith(direction, speed);
+    }
+  }
 });
 
 test("play, scrub, play", () => {

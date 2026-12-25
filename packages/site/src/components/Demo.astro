@@ -1,0 +1,58 @@
+---
+import { FullScreen } from "./FullScreen";
+
+interface Props {
+  readonly fullScreen?: boolean;
+}
+---
+
+<div class="demo">
+  <div class="placeholder" role="status">
+    Loading, please wait...
+  </div>
+  <div class="demo-content" data-demo-loading>
+    {Astro.props.fullScreen ? (
+      <FullScreen client:load>
+        <slot />
+      </FullScreen>
+    ) : (
+      <slot />
+    )}
+  </div>
+</div>
+
+<script>
+  // The plain Astro demos initialize in module scripts before DOMContentLoaded.
+  document.addEventListener("DOMContentLoaded", () => {
+    for (const demo of document.querySelectorAll(".demo-content")) {
+      demo.removeAttribute("data-demo-loading");
+    }
+  });
+</script>
+
+<style>
+  .placeholder {
+    display: none;
+  }
+
+  /* Keep the demo in layout while Astro hydrates or its own assets load. */
+  .demo:has(:global(astro-island[ssr]), :global([data-demo-loading])) {
+    position: relative;
+    min-height: 5rem;
+
+    .demo-content {
+      visibility: hidden;
+    }
+
+    .placeholder {
+      position: absolute;
+      inset: 0 0 auto;
+      min-height: 5rem;
+      display: grid;
+      place-items: center;
+      font-family: var(--sl-font-system-mono);
+      font-weight: bold;
+      color: var(--sl-color-gray-2);
+    }
+  }
+</style>

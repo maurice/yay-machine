@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { unified } from "@astrojs/markdown-remark";
 import react from "@astrojs/react";
 import starlight from "@astrojs/starlight";
@@ -81,6 +82,7 @@ export default defineConfig({
             {
               label: "Tape (VCR)",
               link: "examples/tape/",
+              badge: tryItBadge,
             },
             {
               label: "STOMP parser",
@@ -122,6 +124,22 @@ export default defineConfig({
     stylexIntegration(),
   ],
   vite: {
+    server: {
+      fs: {
+        // Bun's global store puts these browser assets outside the workspace.
+        // Setting allow explicitly replaces Vite's automatic workspace root.
+        allow: [
+          fileURLToPath(new URL("../../", import.meta.url)),
+          fileURLToPath(
+            new URL("./style/", import.meta.resolve("@astrojs/starlight")),
+          ),
+          fileURLToPath(new URL(".", import.meta.resolve("@astrojs/react"))),
+          fileURLToPath(
+            new URL("../", import.meta.resolve("@phosphor-icons/web/duotone")),
+          ),
+        ],
+      },
+    },
     define: {
       "process.env": JSON.stringify({}),
     },

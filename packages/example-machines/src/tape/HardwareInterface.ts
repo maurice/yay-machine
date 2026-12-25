@@ -20,12 +20,13 @@ export interface HardwareInterface {
    */
   stopMotor(): void;
   /**
-   * Get the current position, 0..1
+   * The deck can sense the ends, but not how much tape is on either reel.
    */
-  getPosition(): number;
+  atStart(): boolean;
+  atEnd(): boolean;
   /**
-   * Listen for lifecycle events
-   * - end - the tape
+   * Report seconds of tape travelled since the last reading, negative for rewind.
    */
+  onMove(callback: (seconds: number) => void): () => void;
   on(name: "end" | "start", callback: () => void): () => void;
 }

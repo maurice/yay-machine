@@ -11,6 +11,174 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test("the demo placeholder lasts through hydration and artwork loading", async ({
+  page,
+}) => {
+  const scripts = Promise.withResolvers<void>();
+  const artwork = Promise.withResolvers<void>();
+  await page.route("**/*.js", async (route) => {
+    await scripts.promise;
+    await route.continue();
+  });
+  await page.route("**/seaside.*.webp", async (route) => {
+    await artwork.promise;
+    await route.continue();
+  });
+
+  const loading = page.getByText("Loading, please wait...", { exact: true });
+  try {
+    await page.goto("/examples/tape/", { waitUntil: "commit" });
+    await expect(loading).toBeVisible();
+    scripts.resolve();
+    await expect(page.getByTestId("tape")).toBeAttached();
+    await expect(loading).toBeVisible();
+    artwork.resolve();
+    await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+    await expect(loading).toBeHidden();
+  } finally {
+    scripts.resolve();
+    artwork.resolve();
+  }
+});
+
+test("the tape keeps playing with the visualizer hidden and freezes on pause", async ({
+  page,
+}) => {
+  await openPage(page, "/examples/tape/");
+  const tape = page.getByTestId("tape");
+  const toggle = tape.getByRole("checkbox", { name: "Show visualizer" });
+  const current = tape.locator("ym-state[current]");
+  const picture = tape.locator("canvas");
+  await expect(toggle).toBeChecked();
+  await expect(current).toHaveAttribute("name", "stopped");
+  await page.clock.install();
+  await page.clock.pauseAt(new Date());
+
+  await tape.getByRole("button", { name: "Play" }).click();
+  await expect(current).toHaveAttribute("name", "playing");
+  await toggle.uncheck();
+  await expect(tape.locator("ym-chart")).toHaveCount(0);
+  await page.clock.runFor(2_000);
+  await tape.getByRole("button", { name: "Pause" }).click();
+  await expect(picture).toHaveAccessibleName(/paused, 2 seconds/);
+  const frame = () =>
+    picture.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  const frozen = await frame();
+  await page.clock.runFor(1_000);
+  expect(await frame()).toBe(frozen);
+
+  await toggle.check();
+  await expect(current).toHaveAttribute("name", "paused");
+  await expect(current).toHaveAttribute("data", /"speed":0/);
+  await expect(current).toHaveAttribute("data", /"position":2/);
+  await tape.getByRole("button", { name: "Aspect ratio: 4:3" }).click();
+  await expect(current).toHaveAttribute("data", /16x9/);
+  expect(await frame()).not.toBe(frozen);
+});
+
+test("the tape catches up after delayed callbacks without winding past either end", async ({
+  page,
+}) => {
+  await openPage(page, "/examples/tape/");
+  const tape = page.getByTestId("tape");
+  const picture = tape.locator("canvas");
+  await page.clock.install();
+  await page.clock.pauseAt(new Date());
+
+  await tape.getByRole("button", { name: "Play" }).click();
+  await page.clock.fastForward(2_050);
+  await expect(picture).toHaveAccessibleName(/playing, 2 seconds/);
+  await page.clock.fastForward(950);
+  await expect(picture).toHaveAccessibleName(/playing, 3 seconds/);
+
+  await tape.getByRole("button", { name: "Fast forward" }).click();
+  await page.clock.fastForward(60_000);
+  await expect(picture).toHaveAccessibleName(/stopped, 12 seconds/);
+  await tape.getByRole("button", { name: "Rewind" }).click();
+  await page.clock.fastForward(60_000);
+  await expect(picture).toHaveAccessibleName(/stopped, 0 seconds/);
+});
+
+test("transport buttons account for pending movement at the previous speed", async ({
+  page,
+}) => {
+  await openPage(page, "/examples/tape/");
+  const tape = page.getByTestId("tape");
+  const picture = tape.locator("canvas");
+  const play = tape.getByRole("button", { name: "Play" });
+  const pause = tape.getByRole("button", { name: "Pause" });
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1_000));
+
+  // Let time pass without giving the interval a chance to run.
+  const delay = (ms: number) =>
+    page.evaluate((elapsed) => {
+      const now = performance.now.bind(performance);
+      performance.now = () => now() + elapsed;
+    }, ms);
+
+  await play.click();
+  await page.clock.runFor(3_000);
+  await delay(2_000);
+  await pause.click();
+  await expect(picture).toHaveAccessibleName(/paused, 5 seconds/);
+
+  await play.click();
+  await delay(2_050);
+  await tape.getByRole("button", { name: "Rewind" }).click();
+  await expect(picture).toHaveAccessibleName(/Rewind .* 7 seconds/);
+  await page.clock.runFor(50);
+  await pause.click();
+  await expect(picture).toHaveAccessibleName(/paused, 7 seconds/);
+});
+
+test("winding the tape changes speed and stops at both ends", async ({
+  page,
+}) => {
+  await openPage(page, "/examples/tape/");
+  const tape = page.getByTestId("tape");
+  const rewind = tape.getByRole("button", { name: "Rewind" });
+  const forward = tape.getByRole("button", { name: "Fast forward" });
+  const current = tape.locator("ym-state[current]");
+  const toggle = tape.getByRole("checkbox", { name: "Show visualizer" });
+  const status = tape.getByRole("status");
+  await expect(rewind).toBeDisabled();
+  await page.clock.install();
+  await page.clock.pauseAt(new Date());
+
+  await toggle.uncheck();
+  await forward.click();
+  await forward.click();
+  await page.clock.runFor(1_000);
+  await expect(status).toHaveText("Fast forward at 3 times normal speed");
+  await expect(tape.locator("canvas")).toHaveAccessibleName(
+    /Fast forward at 3 times normal speed, 3 seconds/,
+  );
+  await toggle.check();
+  await expect(current).toHaveAttribute("data", /"position":3/);
+  for (const speed of [4, 2, -2, -3, -4, -2]) {
+    await (speed > 0 ? forward : rewind).click();
+    await page.clock.runFor(100);
+    await expect(current).toHaveAttribute(
+      "data",
+      new RegExp(`"speed":${speed},`),
+    );
+  }
+  await expect(status).toHaveText("Rewind at 2 times normal speed");
+  await page.clock.runFor(2_000);
+  await expect(current).toHaveAttribute("name", "stopped");
+  await expect(current).toHaveAttribute("data", /"position":0/);
+  await expect(rewind).toBeDisabled();
+
+  await forward.click();
+  await page.clock.runFor(6_100);
+  await expect(current).toHaveAttribute("name", "stopped");
+  await expect(current).toHaveAttribute("data", /"position":12/);
+  await expect(forward).toBeDisabled();
+  await expect(tape.getByRole("button", { name: "Play" })).toBeDisabled();
+  await expect(rewind).toBeEnabled();
+});
+
 test("stock ticker paths stay centered as the connected state expands", async ({
   page,
 }) => {
@@ -67,7 +235,13 @@ test("stock subscriptions wait for the simulated price feed to load", async ({
     await page.clock.install();
     await page.clock.pauseAt(new Date());
 
-    const connect = page.getByRole("button", { name: "Connect", exact: true });
+    const loading = page.getByText("Loading, please wait...", { exact: true });
+    await expect(loading).toBeVisible();
+    const connect = page.getByRole("button", {
+      name: "Connect",
+      exact: true,
+      includeHidden: true,
+    });
     const stock = page
       .getByTestId("stocks")
       .first()
@@ -78,6 +252,7 @@ test("stock subscriptions wait for the simulated price feed to load", async ({
     await expect(subscribe).toBeDisabled();
 
     feedBlocked.resolve();
+    await expect(loading).toBeHidden();
     await connect.click();
     await page.clock.runFor(100);
     await expect(subscribe).toBeEnabled();

@@ -5,7 +5,8 @@ sidebar:
   order: 6
 ---
 
-🏷️ `copy data on transition`\
+🏷️ `state data`\
+🏷️ `event payload`\
 🏷️ `specific state + event transition`\
 🏷️ `any state + event transition`\
 🏷️ `machine start side-effect`\
@@ -17,11 +18,22 @@ sidebar:
 
 This machine models an old fashioned VCR (a video cassette tape player).
 
-This machine uses an external `HardwareInterface` API to control the tape head and motor, and receive events. In the machine's `onStart()` side-effect we add event-listeners for the API's `"start"` and `"end"` events; the returned cleanup function removes the event-listeners when the machined is stopped. When we receive one of the API's events, we convert it to a `TapeEvent` and send it to the running machine instance.
+The VCR doesn't know how much tape is on either reel. Its `position` counter starts at zero wherever you load the tape. If you load a half-wound tape and rewind three seconds, the counter reads `-3`. Neither Pause nor Stop resets it.
 
-In some states we use `onEnter()` side-effects, and the same `HardwareInterface` API, to engage/disengage the tape-head and start/stop the motor.
+In `onStart()` we listen to the `HardwareInterface`. The hardware reports how many seconds of tape have moved, negative for rewind. Each `MOVE` event adds that amount to `position`. Separate sensors tell us when the tape reaches its physical start or end, triggering `STOP`. The cleanup function removes the listeners when the machine stops.
 
-This machine's state data is homogenous and we're using `enableCopyDataOnTransition` to simplify some transitions that don't update the data.
+The machine controls the motor and tape head in `onEnter()`. Both Pause and Stop set the speed to zero and stop the motor. Only Stop disengages the head, so pausing during playback leaves a still picture on the TV.
+
+## Try it
+
+Press **PLAY** to watch _Seaside '94_. Try pausing just as the dog jumps, or press **REW** or **FF** repeatedly to cycle through 2×, 3×, 4× and back to 2×. The button on the TV switches between 4:3 and 16:9.
+
+import Demo from "../../../../components/Demo.astro";
+import { Tape } from "./Tape";
+
+<Demo fullScreen>
+  <Tape client:only="react" />
+</Demo>
 
 import { Aside, Code, Tabs, TabItem } from "@astrojs/starlight/components";
 

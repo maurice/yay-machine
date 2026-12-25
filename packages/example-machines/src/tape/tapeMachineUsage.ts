@@ -7,8 +7,14 @@ const hardware: HardwareInterface = {
   disengageHead() {},
   startMotor(_direction: "forward" | "backward", _speed: number) {},
   stopMotor() {},
-  getPosition() {
-    return 0;
+  atStart() {
+    return true;
+  },
+  atEnd() {
+    return false;
+  },
+  onMove(_callback) {
+    return () => {};
   },
   on(_name: "end" | "start", _callback: () => void) {
     return () => {};
@@ -17,7 +23,13 @@ const hardware: HardwareInterface = {
 
 const tape = tapeMachine
   .newInstance({
-    initialState: { name: "stopped", speed: 0, aspectRatio: "12x9", hardware },
+    initialState: {
+      name: "stopped",
+      speed: 0,
+      position: 0,
+      aspectRatio: "12x9",
+      hardware,
+    },
   })
   .start();
 

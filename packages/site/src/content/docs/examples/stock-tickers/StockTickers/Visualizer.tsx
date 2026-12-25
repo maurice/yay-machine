@@ -1,22 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
 import type { TickersState } from "@yay-machine/example-machines";
-import { type FC, useContext, useState } from "react";
+import { type FC, useContext } from "react";
 import { ReactYmViz } from "../../../../../components/ReactYmViz";
+import { VisualizerToggle } from "../../../../../components/VisualizerToggle";
 import type { MapData } from "../../../../../components/ym";
 import { colors } from "../../../../../styles/starlight.stylex";
 import { TickersContext } from "./TickersContext";
 
 const styles = stylex.create({
-  visualizer: {
-    width: "100%",
-    marginTop: "1em",
-    borderTopWidth: "1px",
-    borderTopStyle: "dashed",
-    borderTopColor: "lightgray",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-  },
   machines: {
     display: "inline-grid",
     gridTemplateColumns: "min-content 1fr",
@@ -66,53 +57,36 @@ const mapData: MapData<TickersState> = (state) =>
 
 export const Visualizer: FC = () => {
   const { machine, state } = useContext(TickersContext);
-  const [showViz, setShowViz] = useState(true);
 
   return (
-    <>
-      <div {...stylex.props(styles.visualizer)}>
-        <div>
-          <label>
-            <input
-              type="checkbox"
-              checked={showViz}
-              onChange={() => setShowViz(!showViz)}
+    <VisualizerToggle>
+      <div {...stylex.props(styles.machines)}>
+        {machine ? (
+          <div {...stylex.props(styles.machine)}>
+            <div {...stylex.props(styles.machineLabel)}>«tickerMachine»</div>
+            <ReactYmViz
+              {...stylex.props(styles.viz)}
+              machine={machine}
+              mapData={mapData}
             />
-            &nbsp; Show visualizer
-          </label>
-        </div>
-        <div {...stylex.props(styles.machines)}>
-          {showViz &&
-            (machine ? (
-              <div {...stylex.props(styles.machine)}>
-                <div {...stylex.props(styles.machineLabel)}>
-                  «tickerMachine»
-                </div>
-                <ReactYmViz
-                  {...stylex.props(styles.viz)}
-                  machine={machine}
-                  mapData={mapData}
-                />
+          </div>
+        ) : (
+          <div>Not started</div>
+        )}
+        {state?.name === "connected" &&
+          Object.entries(state.symbols).map(([symbol, price]) => (
+            <div {...stylex.props(styles.machine)} key={symbol}>
+              <div {...stylex.props(styles.machineLabel, styles.notFirst)}>
+                «priceMachine: {symbol}»
               </div>
-            ) : (
-              <div>Not started</div>
-            ))}
-          {showViz &&
-            state?.name === "connected" &&
-            Object.entries(state.symbols).map(([symbol, price]) => (
-              <div {...stylex.props(styles.machine)} key={symbol}>
-                <div {...stylex.props(styles.machineLabel, styles.notFirst)}>
-                  «priceMachine: {symbol}»
-                </div>
-                <ReactYmViz
-                  {...stylex.props(styles.viz, styles.notFirst)}
-                  machine={price}
-                  direction="LR"
-                />
-              </div>
-            ))}
-        </div>
+              <ReactYmViz
+                {...stylex.props(styles.viz, styles.notFirst)}
+                machine={price}
+                direction="LR"
+              />
+            </div>
+          ))}
       </div>
-    </>
+    </VisualizerToggle>
   );
 };
