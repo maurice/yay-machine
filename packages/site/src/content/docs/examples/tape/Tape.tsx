@@ -1,12 +1,21 @@
 import * as stylex from "@stylexjs/stylex";
 import type { TapeState } from "@yay-machine/example-machines";
-import { type FC, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type FC,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { notContent } from "../../../../components/notContent";
 import { ReactYmViz } from "../../../../components/ReactYmViz";
 import { useMachine } from "../../../../components/useMachine";
 import { VisualizerToggle } from "../../../../components/VisualizerToggle";
 import { createDeck, frameCount, framesPerSecond } from "./deck";
 import { drawVcr, loadArtwork } from "./drawVcr";
+
+const tickMs = 1000 / framesPerSecond;
 
 const styles = stylex.create({
   deck: {
@@ -67,6 +76,7 @@ const Vcr: FC<{ readonly deck: ReturnType<typeof createDeck> }> = ({
   const [art, setArt] = useState<Awaited<ReturnType<typeof loadArtwork>>>();
   const [failed, setFailed] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const lastTick = useRef(0);
   const moving = state.speed !== 0;
   const wide = state.aspectRatio === "16x9";
   const atEnd = frame === frameCount;
@@ -79,21 +89,22 @@ const Vcr: FC<{ readonly deck: ReturnType<typeof createDeck> }> = ({
     void loadArtwork().then(setArt, () => setFailed(true));
   }, []);
 
-  useEffect(() => {
-    if (!moving) {
+  const advance = useCallback(() => {
+    const ticks = Math.floor((performance.now() - lastTick.current) / tickMs);
+    if (ticks > 0) {
+      lastTick.current += ticks * tickMs;
+      setFrame(deck.advance(ticks));
+    }
+  }, [deck]);
+
+  useLayoutEffect(() => {
+    if (state.speed === 0) {
       return undefined;
     }
-    const tickMs = 1000 / framesPerSecond;
-    let lastTick = performance.now();
-    const timer = setInterval(() => {
-      const ticks = Math.floor((performance.now() - lastTick) / tickMs);
-      if (ticks > 0) {
-        lastTick += ticks * tickMs;
-        setFrame(deck.advance(ticks));
-      }
-    }, tickMs);
+    lastTick.current = performance.now();
+    const timer = setInterval(advance, tickMs);
     return () => clearInterval(timer);
-  }, [deck, moving]);
+  }, [advance, state.speed]);
 
   useLayoutEffect(() => {
     if (canvas.current && art) {
@@ -161,7 +172,12 @@ const Vcr: FC<{ readonly deck: ReturnType<typeof createDeck> }> = ({
                 aria-label={label}
                 title={label}
                 disabled={disabled}
-                onClick={() => send(event)}
+                onClick={() => {
+                  if (moving) {
+                    advance();
+                  }
+                  send(event);
+                }}
               />
             ))}
           </div>

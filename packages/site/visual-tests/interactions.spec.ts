@@ -99,6 +99,39 @@ test("the tape catches up after delayed callbacks without winding past either en
   await expect(picture).toHaveAccessibleName(/stopped, 0 seconds/);
 });
 
+test("transport buttons account for pending movement at the previous speed", async ({
+  page,
+}) => {
+  await openPage(page, "/examples/tape/");
+  const tape = page.getByTestId("tape");
+  const picture = tape.locator("canvas");
+  const play = tape.getByRole("button", { name: "Play" });
+  const pause = tape.getByRole("button", { name: "Pause" });
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1_000));
+
+  // Let time pass without giving the interval a chance to run.
+  const delay = (ms: number) =>
+    page.evaluate((elapsed) => {
+      const now = performance.now.bind(performance);
+      performance.now = () => now() + elapsed;
+    }, ms);
+
+  await play.click();
+  await page.clock.runFor(3_000);
+  await delay(2_000);
+  await pause.click();
+  await expect(picture).toHaveAccessibleName(/paused, 5 seconds/);
+
+  await play.click();
+  await delay(2_050);
+  await tape.getByRole("button", { name: "Rewind" }).click();
+  await expect(picture).toHaveAccessibleName(/Rewind .* 7 seconds/);
+  await page.clock.runFor(50);
+  await pause.click();
+  await expect(picture).toHaveAccessibleName(/paused, 7 seconds/);
+});
+
 test("winding the tape changes speed and stops at both ends", async ({
   page,
 }) => {
