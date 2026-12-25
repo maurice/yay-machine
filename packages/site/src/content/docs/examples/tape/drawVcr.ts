@@ -100,7 +100,9 @@ export const drawVcr = (
     caption("<< REW", 102, 100);
   }
   text(wide ? "16:9" : "4:3", wide ? 238 : 240, 125, 3, 1);
-  text(icon, icon.length === 1 ? 166 : 159, 195, 2);
+  // Unlike ">", "<" has two blank columns on the left (4 pixels at 2x).
+  const scrubLeft = icon === "<<" ? 155 : 159;
+  text(icon, icon.length === 1 ? 166 : scrubLeft, 195, 2);
   const seconds = String(Math.abs(state.position)).padStart(2, "0");
   if (state.position < 0) {
     ctx.fillStyle = "#7dffad";
