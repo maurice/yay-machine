@@ -60,8 +60,8 @@
     "packages/*"
   ],
   "devDependencies": {
-    "@commitlint/cli": "^21.2.4",
-    "@commitlint/config-conventional": "^21.2.4",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@playwright/test": "1.66.1",
     "@sinonjs/fake-timers": "^15.4.0",
     "@stylexjs/eslint-plugin": "^0.19.2",
