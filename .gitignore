@@ -10,3 +10,7 @@ test-results/
 
 # Turborepo
 .turbo
+
+# Aseprite working files can hold purchased or third-party reference art, so git
+# only keeps the pieces exported from them
+*.aseprite
