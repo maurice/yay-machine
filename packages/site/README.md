@@ -92,9 +92,10 @@ Imperative Web Animations are finished immediately for screenshots. The
 renderer uses untransformed border-box sizes when the chart resizes during
 a state wiggle or event animation.
 Screenshots target the full graph, not the page-width host (which clips wide
-diagrams such as the ATM). Screenshot-only CSS expands the chart background and
-hides the overlapping table of contents and full-screen button without changing
-the renderer.
+diagrams such as the ATM). Screenshot-only CSS expands the chart background,
+lets the Tape diagram extend beyond its scroll container, and hides the
+overlapping table of contents and full-screen button without changing the
+renderer.
 Use Linux (as in CI) when reviewing or updating the committed baselines:
 
 ```sh
@@ -114,6 +115,8 @@ the old rendering so the Dagre 3.1.3 self-loop regression can be investigated.
 The renderer now restores the prior self-loop geometry. The
 `quick-start-diagram-1` and `reference-transitions-diagram-1` screenshots were
 updated to accept other Dagre 3.1.3 layout changes.
+Dagre 3.1.5 changed sibling ordering, so the Tape, quick-start and
+reference-transitions baselines now reflect the new layouts.
 
 An interaction test checks that the stock ticker paths cross the centers of
 `CONNECT` and the three self-loop labels before and after connecting. A

@@ -2,6 +2,10 @@ ym-chart {
   width: max-content !important;
 }
 
+[data-testid="tape"] div:has(> ym-viz) {
+  overflow: visible !important;
+}
+
 .right-sidebar-container,
 [data-testid="full-screen-controls"] {
   visibility: hidden !important;
