@@ -33,7 +33,7 @@
     "react-dom": "^19.2.5",
     "react-transition-group": "^4.4.5",
     "sharp": "^0.35.4",
-    "starlight-links-validator": "^0.27.2",
+    "starlight-links-validator": "^0.28.0",
     "yay-machine": "*"
   },
   "devDependencies": {
